@@ -215,60 +215,25 @@ export class Widget {
           this.view = "invite";
           this.renderInvite(true);
         },
-        go: () => (this.config.ask.length ? this.toProfile() : this.startSession()),
+        go: () => void this.afterConsent(),
       });
     });
   }
 
-  /** Optional profile questions (data-ask). Every answer is optional. */
-  private toProfile(): void {
-    this.view = "profile";
-    const ask = this.config.ask;
-    const AGES = ["18–24", "25–34", "35–44", "45–54", "55+"];
-    this.swap((v) => {
-      const age = ask.includes("age")
-        ? `<div class="field"><p class="label" id="z2d-age">Age</p><div class="chips" role="group" aria-labelledby="z2d-age">${AGES.map(
-            (a) => `<button class="chip-sm" type="button" data-age="${a}" aria-pressed="false">${a}</button>`,
-          ).join("")}</div></div>`
-        : "";
-      const role = ask.includes("role")
-        ? `<div class="field"><label class="label" for="z2d-role">Your role</label><input class="input" id="z2d-role" maxlength="40" autocomplete="off" placeholder="e.g. Product designer"></div>`
-        : "";
-      v.innerHTML = `
-        <div class="stack">
-          <div class="invite-text">
-            <h2 class="title" id="z2d-title">A bit about you</h2>
-            <p class="body">Optional. It helps us read the results.</p>
-          </div>
-          ${age}${role}
-          <div class="row">
-            <button class="btn btn-ghost" type="button" data-act="skip">Skip</button>
-            <button class="btn btn-primary" type="button" data-act="next" data-autofocus>Continue <span class="arrow">${icons.arrow}</span></button>
-          </div>
-        </div>`;
-      v.addEventListener("click", (e) => {
-        const chip = (e.target as HTMLElement).closest<HTMLElement>("[data-age]");
-        if (!chip) return;
-        const on = chip.getAttribute("aria-pressed") !== "true";
-        v.querySelectorAll("[data-age]").forEach((c) => c.setAttribute("aria-pressed", "false"));
-        chip.setAttribute("aria-pressed", String(on));
+  /** data-ask: the profile step lives in the lazy chunk (prefetched at consent). */
+  private async afterConsent(): Promise<void> {
+    if (!this.config.ask.length) return this.startSession();
+    try {
+      const chunk = await loadSessionChunk(this.config.base);
+      if (this.view !== "consent") return;
+      this.view = "profile";
+      chunk.mountProfile(this.uiHost(), (p) => {
+        this.profile = p;
+        void this.startSession();
       });
-      this.on(v, {
-        skip: () => {
-          this.profile = {};
-          this.startSession();
-        },
-        next: () => {
-          const p: Record<string, string> = {};
-          const a = v.querySelector<HTMLElement>('[data-age][aria-pressed="true"]')?.dataset.age;
-          const r = v.querySelector<HTMLInputElement>("#z2d-role")?.value.trim().slice(0, 40);
-          if (a) p.age = a;
-          if (r) p.role = r;
-          this.profile = p;
-          this.startSession();
-        },
-      });
-    });
+    } catch {
+      void this.startSession(); // shows the load error
+    }
   }
 
   private async startSession(): Promise<void> {
@@ -288,7 +253,7 @@ export class Widget {
     } catch (err) {
       console.warn("[z2d] session failed to load", err);
       this.swap((v) => {
-        v.innerHTML = `<div class="stack"><h2 class="title">Couldn't start</h2><p class="body">Something went wrong on our side. Please try again later.</p><div class="row"><button class="btn btn-soft btn-block" type="button" data-act="x" data-autofocus>Close</button></div></div>`;
+        v.innerHTML = `<div class="stack"><h2 class="title">Couldn't start</h2><p class="body">Something went wrong on our side. Please try again later.</p><div class="row"><button class="btn btn-primary" type="button" data-act="x" data-autofocus>Close</button></div></div>`;
         this.on(v, { x: () => this.hide() });
       });
     }

@@ -29,6 +29,8 @@ export interface UiHost {
 }
 
 export interface SessionChunk {
+  /** data-ask profile step. Calls done with the answers ({} when skipped). */
+  mountProfile(host: UiHost, done: (profile: Record<string, string>) => void): void;
   /** Mount the session panel into the card and start. Returns a disposer. */
   mountSession(host: UiHost): { end(): void };
 }

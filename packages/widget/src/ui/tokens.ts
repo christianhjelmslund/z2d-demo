@@ -34,23 +34,32 @@ declare const __Z2D_TOKEN_CSS__: string;
  * variables the given stylesheets use, plus whatever those reference.
  * Keeps the full design-system tables out of the loader bundle.
  */
-export function buildTokenCss(stylesheets: string[], accent: string = widget.accent): string {
+export function buildTokenCss(stylesheets: string[], exclude: string[] = [], accent: string = widget.accent): string {
   const all: Record<string, string> = { ...coreVars(light), ...widgetVars(accent), ...WIDGET_VARS };
-  const used = new Set<string>();
-  const visit = (css: string) => {
-    for (const [, name] of css.matchAll(/var\((--z2d-[\w-]+)/g)) {
-      if (used.has(name) || !(name in all)) continue;
-      used.add(name);
-      visit(all[name]);
-    }
+  const collect = (sheets: string[]) => {
+    const used = new Set<string>();
+    const visit = (css: string) => {
+      for (const [, name] of css.matchAll(/var\((--z2d-[\w-]+)/g)) {
+        if (used.has(name) || !(name in all)) continue;
+        used.add(name);
+        visit(all[name]);
+      }
+    };
+    sheets.forEach(visit);
+    return used;
   };
-  stylesheets.forEach(visit);
-  const picked = Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k)));
+  const used = collect(stylesheets);
+  const skip = collect(exclude);
+  const picked = Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k) && !skip.has(k)));
   return remToPx(toCss(":host", picked));
 }
 
+declare const __Z2D_TOKEN_CSS_SESSION__: string;
+
 /** Token CSS for the shadow root, precomputed at build time. */
 export const tokenCss = (): string => __Z2D_TOKEN_CSS__;
+/** The extra tokens only the session panel uses (lazy chunk). */
+export const sessionTokenCss = (): string => __Z2D_TOKEN_CSS_SESSION__;
 
 const ms = (v: string) => parseFloat(v);
 

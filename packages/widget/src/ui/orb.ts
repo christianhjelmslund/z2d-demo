@@ -54,6 +54,28 @@ export function createOrb(size: "sm" | "md" | "lg", mood: Mood = "idle"): Orb {
   };
 }
 
+/** Session-only orb styles (mouth, smile, voice ripple): shipped in the lazy chunk. */
+export const ORB_SESSION_CSS = `
+.mouth {
+  display: block; flex-basis: 100%; max-width: 0.12em; margin-top: 0.03em;
+  height: calc(var(--agent) * 0.09em); min-height: 0;
+  border-radius: 0 0 0.06em 0.06em;
+  background: var(--z2d-w-on-accent); opacity: 0.9;
+  transition: height var(--z2d-duration-instant) linear;
+}
+.orb[data-mood="happy"] .eye {
+  height: 0.06em; width: 0.11em; background: none;
+  border: 0.028em solid var(--z2d-w-on-accent); border-bottom: 0;
+  border-radius: 0.08em 0.08em 0 0; animation: none;
+}
+.orb-ripple {
+  position: absolute; inset: 0; border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--user) * 0.16em) var(--z2d-w-accent-glow);
+  opacity: calc(0.25 + var(--user));
+  transition: box-shadow var(--z2d-duration-instant) linear;
+}
+`;
+
 export const ORB_CSS = `
 .orb {
   --agent: 0; --user: 0; --look-x: 0; --look-y: 0;
@@ -114,27 +136,9 @@ export const ORB_CSS = `
   animation: z2d-blink 5.2s infinite;
 }
 .eye + .eye { animation-delay: 0.04s; }
-.mouth {
-  display: block; flex-basis: 100%; max-width: 0.12em; margin-top: 0.03em;
-  height: calc(var(--agent) * 0.09em); min-height: 0;
-  border-radius: 0 0 0.06em 0.06em;
-  background: var(--z2d-w-on-accent); opacity: 0.9;
-  transition: height var(--z2d-duration-instant) linear;
-}
-.orb[data-mood="happy"] .eye {
-  height: 0.06em; width: 0.11em; background: none;
-  border: 0.028em solid var(--z2d-w-on-accent); border-bottom: 0;
-  border-radius: 0.08em 0.08em 0 0; animation: none;
-}
 .orb[data-mood="thinking"] .orb-face { animation: none; --gx: 0.8; --gy: -0.9; }
 .orb[data-mood="thinking"] .orb-body { animation-duration: 3s, 6s; }
 .orb[data-mood="listening"] .eye { scale: 1.12; }
-.orb-ripple {
-  position: absolute; inset: 0; border-radius: 50%;
-  box-shadow: 0 0 0 calc(var(--user) * 0.16em) var(--z2d-w-accent-glow);
-  opacity: calc(0.25 + var(--user));
-  transition: box-shadow var(--z2d-duration-instant) linear;
-}
 @keyframes z2d-morph {
   0%, 100% { border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%; }
   33% { border-radius: 54% 46% 52% 48% / 47% 53% 47% 53%; }

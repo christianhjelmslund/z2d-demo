@@ -4,6 +4,9 @@
 import type { CreateSession, Session, SessionPhase, StudyTask } from "../../session/contract";
 import type { UiHost } from "../types";
 import { PANEL_CSS } from "./styles";
+import { panelIcons } from "./icons";
+import { ORB_SESSION_CSS } from "../orb";
+import { sessionTokenCss } from "../tokens";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clock = (ms: number) => {
@@ -18,14 +21,17 @@ const reduced = () => {
   }
 };
 
+export function ensurePanelStyles(host: UiHost): void {
+  if (host.shadow.querySelector("style[data-panel]")) return;
+  const st = document.createElement("style");
+  st.dataset.panel = "";
+  st.textContent = sessionTokenCss() + ORB_SESSION_CSS + PANEL_CSS;
+  host.shadow.appendChild(st);
+}
+
 export function mountPanel(host: UiHost, createSession: CreateSession, tasks: StudyTask[]): { end(): void } {
-  const { icons } = host;
-  if (!host.shadow.querySelector("style[data-panel]")) {
-    const st = document.createElement("style");
-    st.dataset.panel = "";
-    st.textContent = PANEL_CSS;
-    host.shadow.appendChild(st);
-  }
+  const icons = { ...host.icons, ...panelIcons };
+  ensurePanelStyles(host);
 
   const orb = host.createOrb("lg", "thinking");
   let phase: SessionPhase = "connecting";

@@ -3,11 +3,13 @@ import { resolve } from "node:path";
 import { readdirSync } from "node:fs";
 import { buildTokenCss } from "./src/ui/tokens";
 import { BASE_CSS } from "./src/ui/styles";
-import { ORB_CSS } from "./src/ui/orb";
+import { ORB_CSS, ORB_SESSION_CSS } from "./src/ui/orb";
 import { PANEL_CSS } from "./src/ui/panel/styles";
 
 // Design tokens → one `:host { … }` rule, only the variables our styles use.
-const TOKEN_CSS = JSON.stringify(buildTokenCss([BASE_CSS, ORB_CSS, PANEL_CSS]));
+// The loader gets what its own styles use; the session chunk adds the rest.
+const TOKEN_CSS = JSON.stringify(buildTokenCss([BASE_CSS, ORB_CSS]));
+const TOKEN_CSS_SESSION = JSON.stringify(buildTokenCss([ORB_SESSION_CSS, PANEL_CSS], [BASE_CSS, ORB_CSS]));
 
 const entry = resolve(__dirname, "src/index.ts");
 const sessionEntry = resolve(__dirname, "src/ui/panel/entry.ts");
@@ -48,7 +50,7 @@ function sessionChunk(): Plugin {
       await build({
         configFile: false,
         logLevel: "warn",
-        define: { __Z2D_DEV_CHUNK__: '""', __Z2D_TOKEN_CSS__: TOKEN_CSS },
+        define: { __Z2D_DEV_CHUNK__: '""', __Z2D_TOKEN_CSS__: TOKEN_CSS, __Z2D_TOKEN_CSS_SESSION__: TOKEN_CSS_SESSION },
         plugins: [squeeze()],
         build: {
           outDir: out,
@@ -68,6 +70,7 @@ export default defineConfig(({ command }) => ({
   server: { port: 5180 },
   define: {
     __Z2D_TOKEN_CSS__: TOKEN_CSS,
+    __Z2D_TOKEN_CSS_SESSION__: TOKEN_CSS_SESSION,
     // In dev the loader imports the session entry as an ES module instead of injecting the built chunk.
     __Z2D_DEV_CHUNK__: JSON.stringify(command === "serve" ? `/@fs${sessionEntry}` : ""),
   },
