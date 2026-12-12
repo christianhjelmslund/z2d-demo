@@ -106,7 +106,13 @@ export function mountTry(): void {
     if (!feature) return void featureInput.focus();
     if (!taskList.length) return void tasks.querySelector("input")?.focus();
 
-    const reward = String(data.get("reward") ?? "").trim();
+    let reward = String(data.get("reward") ?? "").trim();
+    // A bare number ("5") would read "…and get 5": treat it as euros.
+    if (/^\d+([.,]\d+)?$/.test(reward)) {
+      reward = `€${reward}`;
+      const input = form.querySelector<HTMLInputElement>("[name=reward]");
+      if (input) input.value = reward;
+    }
     const study: Study = {
       feature,
       mode: data.get("mode") === "clicks" ? "clicks" : "voice",
