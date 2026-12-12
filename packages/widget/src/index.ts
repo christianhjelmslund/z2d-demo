@@ -1,4 +1,4 @@
-// z2d widget loader.
+// Bolo widget loader.
 //
 //   <script>window.z2d=window.z2d||function(){(z2d.q=z2d.q||[]).push(arguments)}</script>
 //   <script src=".../z2d.js" data-project="acme" data-color="#ff5a36" async></script>

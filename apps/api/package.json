@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "z2d backend: session ingest, processing, results to the company, voice tokens.",
+  "description": "Bolo backend: session ingest, processing, results to the company, voice tokens.",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "start": "tsx --env-file-if-exists=.env src/main.ts",

@@ -1,4 +1,4 @@
-// Inject proxy: serves a host site with the z2d snippet added, without
+// Inject proxy: serves a host site with the Bolo snippet added, without
 // modifying the host site's code. It plays the role of a customer pasting our
 // <script> tag into their HTML.
 //
@@ -10,7 +10,7 @@
 // Env:
 //   TARGET   host site origin             default http://localhost:3011
 //   PORT     port to listen on            default 3001
-//   SNIPPET  tag to inject                default the local z2d build on :5181
+//   SNIPPET  tag to inject                default the local Bolo build on :5181
 
 import http from "node:http";
 import net from "node:net";
@@ -80,5 +80,5 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`inject-proxy: http://localhost:${PORT} → ${TARGET.origin}, injecting z2d snippet`);
+  console.log(`inject-proxy: http://localhost:${PORT} → ${TARGET.origin}, injecting Bolo snippet`);
 });

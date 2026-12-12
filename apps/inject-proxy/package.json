@@ -2,7 +2,7 @@
   "name": "@z2d/inject-proxy",
   "private": true,
   "type": "module",
-  "description": "Puts the z2d snippet into any site's HTML without touching that site's code.",
+  "description": "Puts the Bolo snippet into any site's HTML without touching that site's code.",
   "scripts": {
     "start": "node server.mjs"
   }

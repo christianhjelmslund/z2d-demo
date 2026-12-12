@@ -136,7 +136,7 @@ export function mountTry(): void {
       setNote("Project created. This is your snippet; the invite is live on this page.");
     } catch {
       api = null;
-      setNote("Couldn’t reach the z2d API, so this is a demo snippet. The preview runs a scripted session.");
+      setNote("Couldn’t reach the Bolo API, so this is a demo snippet. The preview runs a scripted session.");
     } finally {
       if (submit) submit.disabled = false;
     }

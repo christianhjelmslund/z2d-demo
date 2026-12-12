@@ -1,4 +1,4 @@
-# z2d API (`apps/api`)
+# Bolo API (`apps/api`)
 
 The backend for the widget. The browser starts a session, uploads what it
 recorded, the API stores it in a folder, processes it into a result and sends

@@ -1,4 +1,4 @@
-# z2d — UX research at scale
+# Bolo — UX research at scale
 
 In-product AI user interviews. A customer pastes one script tag; real users of a
 feature get invited, in the moment, to a short voice session with an AI
@@ -90,7 +90,7 @@ Low-friction rules:
 1. **Voice provider** for iteration 2: OpenAI Realtime, Gemini Live, ElevenLabs
    Agents, or LiveKit Agents? This affects the token API shape, not iteration 1.
 2. **Visual identity**: neutral (so it adapts to any host), or a recognisable
-   z2d look? A theme-colour override through `data-` attributes either way.
+   Bolo look? A theme-colour override through `data-` attributes either way.
 3. **Invite trigger for the MVP**: show on load after N seconds, or only on an
    explicit `z2d("show")` call from the host?
 4. **Reward copy**: fixed per project, or configurable per study?

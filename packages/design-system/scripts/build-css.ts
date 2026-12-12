@@ -10,7 +10,7 @@ const reducedMotion = Object.keys(duration)
   .map((k) => `    --z2d-duration-${k}: 0ms;`)
   .join("\n");
 
-const css = `/* z2d design tokens. GENERATED from tokens.ts: do not edit by hand. */
+const css = `/* Bolo design tokens. GENERATED from tokens.ts: do not edit by hand. */
 
 /* Core scales + light semantic roles + widget layer */
 ${toCss(":root", { ...coreVars(light), ...widgetVars() })}

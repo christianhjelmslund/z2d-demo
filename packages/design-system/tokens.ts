@@ -1,4 +1,4 @@
-// z2d design tokens: the single source of truth.
+// Bolo design tokens: the single source of truth.
 //
 // tokens.css is generated from this file (`pnpm --filter @z2d/design-system build`).
 // Every CSS custom property is prefixed `--z2d-` so nothing clashes with a host page.
@@ -30,7 +30,7 @@ export const neutral = {
   950: "#0b0b0d",
 } as const;
 
-/** The one accent: z2d indigo. */
+/** The one accent: Bolo indigo. */
 export const accent = {
   50: "#f3f3ff",
   100: "#e7e7ff",
@@ -255,7 +255,7 @@ export const dark: Roles = {
 // ---------------------------------------------------------------------------
 
 export const widget = {
-  /** Per-customer brand colour. Default: z2d indigo. */
+  /** Per-customer brand colour. Default: Bolo indigo. */
   accent: accent[500],
   /** Derived in CSS from --z2d-accent so one variable re-themes everything. */
   "accent-hover": "color-mix(in oklab, var(--z2d-accent) 86%, black)",

@@ -1,6 +1,6 @@
 # z2d-ux-at-scale
 
-In-product AI user interviews. See [docs/PLAN.md](docs/PLAN.md).
+**Bolo**: in-product AI user interviews. See [docs/PLAN.md](docs/PLAN.md).
 
 ```bash
 pnpm install

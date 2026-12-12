@@ -1,6 +1,6 @@
 # @z2d/design-system
 
-Tokens for every z2d surface. The brief: **calm, precise, premium**: the Apple of
+Tokens for every Bolo surface. The brief: **calm, precise, premium**: the Apple of
 user research. Generous whitespace, the system font stack, quiet neutrals with one
 indigo accent, soft radii, subtle depth, crisp motion.
 

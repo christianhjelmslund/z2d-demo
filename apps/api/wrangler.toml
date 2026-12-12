@@ -1,5 +1,5 @@
 # One Cloudflare Worker (free plan) serves everything from one origin:
-#   /v1/* and /health  -> the z2d API (src/worker.ts, same routes as `pnpm api`)
+#   /v1/* and /health  -> the Bolo API (src/worker.ts, same routes as `pnpm api`)
 #   everything else    -> static files from apps/landing/dist (landing page,
 #                         results page, z2d.js, z2d-session.js)
 # Build + deploy from the repo root: `pnpm run deploy`. Steps: docs/api.md.

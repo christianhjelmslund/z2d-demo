@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Marketing site for companies: what z2d is, how it works, live widget colour preview.",
+  "description": "Marketing site for companies: what Bolo is, how it works, live widget colour preview.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

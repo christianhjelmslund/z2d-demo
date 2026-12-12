@@ -277,7 +277,7 @@ a { color: inherit; text-decoration: none; }
   background: linear-gradient(90deg, var(--z2d-neutral-200), var(--z2d-accent) 50%, var(--z2d-neutral-200));
 }
 .spectrum__line i::after {
-  /* z2d's spot on the line */
+  /* Bolo's spot on the line */
   content: "";
   position: absolute;
   left: 50%;

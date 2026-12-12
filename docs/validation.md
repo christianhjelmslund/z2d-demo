@@ -1,15 +1,15 @@
-# z2d validation: user side and business side
+# Bolo validation: user side and business side
 
 Research done 2026-12-12. Every number below links to a page that was opened and read, unless it is marked **unverified** (search snippet only, or the page could not be read). Numbers in brackets like [3] refer to the sources list at the end.
 
 ## Verdict
 
-**For z2d**
+**For Bolo**
 1. Asking people inside the product gets far more answers than email: in-app surveys get 26–36% response vs 3.24% for email across 25M invites [1][2]. In-product invites are the strongest channel we have.
 2. Research is understaffed: 63% name time and bandwidth as their top research problem [12], fewer than 1 researcher per 14 PMs [10], and 39% say PMs already run research [13]. That is the buyer.
 3. Buyers are paying for AI interviews now: Listen Labs reached eight-figure ARR and a $500M valuation nine months after launch [16]; Outset has raised $131M [17].
 
-**Against z2d, or biggest risks**
+**Against Bolo, or biggest risks**
 1. Crowded, well-funded category: Listen ($100M raised), Outset ($131M), Conveo, Strella, plus Maze and Sprig with in-product reach [16][17][19][20][21]. "In-product AI interview" has to be a wedge, not a nice-to-have.
 2. The mic: no source gives a baseline mic-denial rate, so the "about a third" figure is **unverified**. What is known is that prompt design moves outcomes a lot (Zoom cut mic/camera failures 46.9% [6]), and 41% of voice-assistant users already fear being recorded [9].
 3. Low traffic and length: web intercepts can be as low as 3.65% [3], and drop-off rises after about 7–9 minutes [7][8], so "10 minutes" is at the edge of what people finish.
@@ -37,7 +37,7 @@ Read: in-app beats cold email by roughly 10x, but definitions differ (Refiner co
 | Zoom: failures incl. dismissed mic/camera prompt after Chrome `<permission>` element | −46.9% | Chrome blog [6] | Jun 2025 |
 | Baseline share of users who deny a mic prompt | **not found; "about a third" is unverified** | — | — |
 
-Read: no public baseline. Both vendor studies show the wording and timing of the ask change grant rates a lot, so z2d should explain the mic before the browser prompt and keep clicks-only as the default fallback.
+Read: no public baseline. Both vendor studies show the wording and timing of the ask change grant rates a lot, so Bolo should explain the mic before the browser prompt and keep clicks-only as the default fallback.
 
 ### Incentives
 
@@ -47,7 +47,7 @@ Read: no public baseline. Both vendor studies show the wording and timing of the
 | Prepaid incentives in phone/face-to-face surveys (39 experiments) | +19.1 points on average | Singer et al. 1999 [23] — **unverified** (PDF unreadable) | 1999 |
 | Average remote moderated B2B incentive per study | $100; sessions under 30 min average $70 | User Interviews (~20,000 projects) [15] | Jan 2025 |
 
-Read: money works, cash beats lotteries. For z2d, a small guaranteed reward (credit, discount) should beat a prize draw; amounts can be far below the $70–100 paid for scheduled interviews.
+Read: money works, cash beats lotteries. For Bolo, a small guaranteed reward (credit, discount) should beat a prize draw; amounts can be far below the $70–100 paid for scheduled interviews.
 
 ### AI interviewer vs human: candor
 
@@ -105,7 +105,7 @@ Read: the 14% is from a survey of researchers, so it undercounts companies with 
 | Median research project length (300 UXRs) | 42 days; evaluative 28 days; 22.4% say not enough time | dscout [18] | Dec 2021 |
 | UserTesting revenue, showing what unmoderated testing earns | $142.8M for 9 months 2022 | SEC 10-Q [29] | Nov 2022 |
 
-Read: a 5-user moderated round costs about 6 recruiting hours, ~$500 in incentives, and weeks of calendar time before analysis. z2d's pitch is days and near-zero recruiting.
+Read: a 5-user moderated round costs about 6 recruiting hours, ~$500 in incentives, and weeks of calendar time before analysis. Bolo's pitch is days and near-zero recruiting.
 
 ### Competitors: pricing and traction
 

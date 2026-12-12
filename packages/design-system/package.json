@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "z2d design tokens: CSS custom properties + the same values for JS.",
+  "description": "Bolo design tokens: CSS custom properties + the same values for JS.",
   "exports": {
     ".": "./tokens.ts",
     "./tokens": "./tokens.ts",

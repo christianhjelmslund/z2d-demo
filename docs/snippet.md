@@ -1,4 +1,4 @@
-# The z2d snippet
+# The Bolo snippet
 
 What a company pastes into its site. The landing page's snippet generator builds against this file.
 
@@ -24,7 +24,7 @@ All attributes are optional except `data-project`.
 | `data-project` | project id | (required) | From the backend's `POST /v1/projects`. |
 | `data-mode` | `voice` \| `clicks` | `voice` | `voice`: a voice conversation plus the click log. `clicks`: no microphone; tasks, buttons, the rating and the click log only. |
 | `data-ask` | comma list of `age`, `role` | none | Profile questions shown after consent, before the tasks. Every answer is optional and the step can be skipped. `age` is one of `18–24`, `25–34`, `35–44`, `45–54`, `55+`; `role` is free text, at most 40 characters. Unknown keys are ignored. |
-| `data-color` | any CSS colour | z2d indigo `#5e5ce6` | Brand accent. Tints and readable text colour are derived automatically. |
+| `data-color` | any CSS colour | Bolo indigo `#5e5ce6` | Brand accent. Tints and readable text colour are derived automatically. |
 | `data-feature` | text | none | "Help us improve *the new search*" / "Chat with us about *the new search*". |
 | `data-reward` | text | none | "…and get *€20 credit*". Omit for no reward line. |
 | `data-api` | URL | `http://localhost:3003` | Backend base URL (docs/api.md). |

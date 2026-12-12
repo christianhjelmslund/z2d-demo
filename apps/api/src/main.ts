@@ -50,7 +50,7 @@ await sweep();
 setInterval(sweep, Math.min(abandonAfterMs, 60_000)).unref();
 
 serve({ fetch: app.fetch, port }, () => {
-  console.log(`z2d api on http://localhost:${port}`);
+  console.log(`Bolo API on http://localhost:${port}`);
   console.log(`  data:       ${dataDir}`);
   console.log(`  voice:      ${voice ? voice.provider : "mock (OPENAI_API_KEY unset)"}`);
   console.log(`  summarizer: ${summarizer.name}`);

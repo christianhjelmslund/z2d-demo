@@ -1,7 +1,7 @@
 // Session engine entry. Loaded lazily by the widget after the user clicks Start:
 //   const { createSession } = await import("./session");
 //
-// Configured by the z2d <script> tag (or configureSession):
+// Configured by the Bolo <script> tag (or configureSession):
 //   data-api="https://api.example.com"   backend (docs/api.md); default http://localhost:3003
 //   data-voice="mock"                    force the offline mock agent
 // The voice provider follows the API: when it has no voice key it answers
