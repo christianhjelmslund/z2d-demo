@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>z2d · Talk to your users while they use it</title>
+    <title>z2d · UX at scale</title>
     <meta
       name="description"
       content="z2d invites real users of a live feature into a two-minute AI voice interview, right on the page. Verified task outcomes, transcripts, replays and synthesis."
@@ -33,222 +33,80 @@
       <!-- ───────────────────────── Hero ───────────────────────── -->
       <section class="hero" id="top">
         <div class="container hero__copy">
-          <p class="eyebrow reveal">In-product AI user interviews</p>
+          <p class="eyebrow reveal">UX at scale</p>
           <h1 class="display reveal">
-            Talk to your users<br />
-            <span class="display__soft">while they’re using it.</span>
+            Hear <em class="display__why">why</em>,<br />
+            <span class="display__soft">from more of your users.</span>
           </h1>
           <p class="lede reveal">
-            z2d invites real users of a live feature into a two-minute voice conversation, right on the page.
-            No panels. No scheduling. No new tab. You learn what they did, not just what they said.
+            Analytics show what thousands of users did. Interviews explain why, for a handful.
+            z2d is in between: short AI voice chats with real users, inside your product.
           </p>
           <div class="hero__actions reveal">
             <button class="btn btn--lg btn--primary" type="button" data-try>Try it out</button>
             <div class="swatches" role="radiogroup" aria-label="Widget colour" data-swatches></div>
           </div>
-          <p class="hero__hint reveal" data-status>Opens a real z2d session on this page. Pick a colour to theme it.</p>
-        </div>
-
-        <div class="container container--wide">
-          <figure class="stage reveal" aria-label="A z2d interview running inside Acme Analytics">
-            <div class="window">
-              <div class="window__bar">
-                <span class="window__lights" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="window__url">app.acme-analytics.com/reports</span>
-              </div>
-              <div class="app">
-                <aside class="app__side" aria-hidden="true">
-                  <div class="app__logo"><span></span>Acme</div>
-                  <ul>
-                    <li>Overview</li>
-                    <li class="is-active">Reports</li>
-                    <li>Dashboards</li>
-                    <li>Audiences</li>
-                    <li>Settings</li>
-                  </ul>
-                </aside>
-                <div class="app__main" aria-hidden="true">
-                  <div class="app__head">
-                    <div>
-                      <p class="app__crumb">Reports</p>
-                      <p class="app__title">Revenue, last 30 days</p>
-                    </div>
-                    <div class="app__tools">
-                      <span class="chip">Last 30 days</span>
-                      <span class="chip chip--solid" data-export>Export</span>
-                    </div>
-                  </div>
-                  <div class="app__kpis">
-                    <div><span>Revenue</span><b>$84,210</b><em class="up">+12.4%</em></div>
-                    <div><span>Orders</span><b>1,932</b><em class="up">+4.1%</em></div>
-                    <div><span>Avg. order</span><b>$43.58</b><em class="down">−1.8%</em></div>
-                  </div>
-                  <div class="app__chart">
-                    <svg viewBox="0 0 600 180" preserveAspectRatio="none">
-                      <defs>
-                        <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0" stop-color="currentColor" stop-opacity=".16" />
-                          <stop offset="1" stop-color="currentColor" stop-opacity="0" />
-                        </linearGradient>
-                      </defs>
-                      <g class="grid">
-                        <line x1="0" y1="45" x2="600" y2="45" />
-                        <line x1="0" y1="90" x2="600" y2="90" />
-                        <line x1="0" y1="135" x2="600" y2="135" />
-                      </g>
-                      <path
-                        class="area"
-                        d="M0 140 C40 132 60 120 100 124 S160 100 200 104 260 80 300 86 360 70 400 60 460 72 500 50 560 36 600 30 L600 180 0 180Z"
-                      />
-                      <path
-                        class="line"
-                        d="M0 140 C40 132 60 120 100 124 S160 100 200 104 260 80 300 86 360 70 400 60 460 72 500 50 560 36 600 30"
-                      />
-                    </svg>
-                  </div>
-                  <div class="app__rows">
-                    <div><span>Pro plan</span><span>$41,120</span></div>
-                    <div><span>Team plan</span><span>$29,480</span></div>
-                    <div><span>Add-ons</span><span>$13,610</span></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Grounding: what the user actually clicked -->
-              <div class="trail" aria-hidden="true">
-                <span class="trail__dot"></span>
-                Clicked <b>Export</b> → <b>CSV</b>
-              </div>
-              <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 3l14 8-6 1.6L10 19z" />
-              </svg>
-
-              <!-- The z2d session panel (widget surface) -->
-              <div class="w-panel" role="img" aria-label="z2d session panel: task two of three, export last month's revenue as CSV">
-                <div class="w-panel__head">
-                  <span class="w-orb is-speaking"></span>
-                  <div>
-                    <p class="w-panel__who">Interviewer</p>
-                    <p class="w-panel__state">Listening…</p>
-                  </div>
-                  <span class="w-panel__step">Task 2 of 3</span>
-                </div>
-                <p class="w-panel__task">Export last month’s revenue as a CSV.</p>
-                <div class="w-wave" aria-hidden="true">
-                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
-                  ><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                </div>
-                <div class="w-panel__actions">
-                  <span class="w-btn w-btn--ghost">I’m stuck</span>
-                  <span class="w-btn w-btn--accent">Complete</span>
-                </div>
-              </div>
-            </div>
-          </figure>
+          <p class="hero__hint reveal" data-status>Opens a real z2d invite on this page.</p>
         </div>
       </section>
 
-      <!-- ───────────────────────── How it works ───────────────────────── -->
-      <section class="section" id="how">
+      <!-- ───────────────────────── Spectrum ───────────────────────── -->
+      <section class="section section--tight" id="where">
+        <div class="container">
+          <div class="spectrum reveal" aria-label="Where z2d sits: between analytics tools and talking to users">
+            <div class="spectrum__end spectrum__end--left">
+              <p class="spectrum__kicker">Analytics &amp; monitoring</p>
+              <ul class="logos" aria-label="For example">
+                <li>Hotjar</li>
+                <li>Sentry</li>
+                <li>PostHog</li>
+                <li>Mixpanel</li>
+                <li>Amplitude</li>
+                <li>FullStory</li>
+              </ul>
+              <p class="spectrum__sum"><b>Every user.</b> No why.</p>
+            </div>
+
+            <div class="spectrum__mid">
+              <span class="w-orb w-orb--lg" aria-hidden="true"></span>
+              <p class="spectrum__name">z2d</p>
+              <p class="spectrum__sum"><b>Hundreds of conversations.</b> The why, at volume.</p>
+            </div>
+
+            <div class="spectrum__end spectrum__end--right">
+              <p class="spectrum__kicker">Talking to users</p>
+              <div class="people" aria-label="Product managers, researchers, founders">
+                <span>PM</span><span>UX</span><span>CEO</span>
+              </div>
+              <p class="spectrum__sum"><b>The real why.</b> From five people a month.</p>
+            </div>
+
+            <div class="spectrum__line" aria-hidden="true">
+              <span class="spectrum__axis spectrum__axis--left">Scale</span>
+              <i></i>
+              <span class="spectrum__axis spectrum__axis--right">Depth</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────────── Honest ───────────────────────── -->
+      <section class="section section--subtle" id="why">
         <div class="container">
           <header class="section__head reveal">
-            <p class="eyebrow">How it works</p>
-            <h2 class="headline">From one line of code<br />to what your users actually did.</h2>
+                        <h2 class="headline">Keep doing interviews.<br /><span class="headline__soft">If you do.</span></h2>
           </header>
-
-          <ol class="steps">
-            <li class="step reveal">
-              <div class="step__art art-code" aria-hidden="true">
-                <pre><span class="t-tag">&lt;script</span>
-  <span class="t-attr">src</span>=<span class="t-str">"cdn.z2d.dev/z2d.js"</span>
-  <span class="t-attr">data-project</span>=<span class="t-str">"acme"</span>
-  <span class="t-attr">async</span><span class="t-tag">&gt;&lt;/script&gt;</span></pre>
-              </div>
-              <span class="step__n">01</span>
-              <h3>Paste one snippet</h3>
-              <p>One script tag. It loads in the background, lives in its own shadow DOM and never touches your styles.</p>
-            </li>
-
-            <li class="step reveal">
-              <div class="step__art art-invite" aria-hidden="true">
-                <div class="w-invite">
-                  <span class="w-orb"></span>
-                  <div>
-                    <b>Got 2 minutes?</b>
-                    <span>Tell us about the new reports. Get a month of Pro.</span>
-                  </div>
-                  <div class="w-invite__actions">
-                    <span class="w-btn w-btn--ghost w-btn--xs">Not now</span>
-                    <span class="w-btn w-btn--accent w-btn--xs">Start</span>
-                  </div>
-                </div>
-              </div>
-              <span class="step__n">02</span>
-              <h3>Invite users in the moment</h3>
-              <p>People who just used the feature get a small, polite invite. One tap to start. No account, no email.</p>
-            </li>
-
-            <li class="step reveal">
-              <div class="step__art art-session" aria-hidden="true">
-                <div class="bubble bubble--agent">What were you hoping to find on this page?</div>
-                <div class="bubble bubble--user">The export. I thought it’d be under Share.</div>
-                <div class="task-pill"><span class="w-orb w-orb--xs"></span>Task: export last month as CSV</div>
-              </div>
-              <span class="step__n">03</span>
-              <h3>A short voice session, with tasks</h3>
-              <p>An AI interviewer talks with them, hands out tasks and asks follow-ups grounded in what they clicked.</p>
-            </li>
-
-            <li class="step reveal">
-              <div class="step__art art-results" aria-hidden="true">
-                <div class="res">
-                  <div class="res__row res__row--head"><span>Task</span><span>Said</span><span>Did</span></div>
-                  <div class="res__row"><span>Find revenue report</span><span class="ok">Done</span><span class="ok">Done</span></div>
-                  <div class="res__row"><span>Export as CSV</span><span class="ok">Done</span><span class="no">Not done</span></div>
-                  <div class="res__row"><span>Share with team</span><span class="warn">Stuck</span><span class="no">Not done</span></div>
-                </div>
-              </div>
-              <span class="step__n">04</span>
-              <h3>Verified outcomes and synthesis</h3>
-              <p>Every task checked against what really happened, with transcript, replay and themes across sessions.</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <!-- ───────────────────────── Install ───────────────────────── -->
-      <section class="section" id="install">
-        <div class="container install">
-          <header class="section__head section__head--left reveal">
-            <p class="eyebrow">Install</p>
-            <h2 class="headline">One line.<br /><span class="headline__soft">Then nothing.</span></h2>
-            <p class="lede">
-              Paste it before <code>&lt;/body&gt;</code>. Studies, targeting and tasks are set up from your dashboard;
-              you never redeploy to change a question.
-            </p>
-            <ul class="checks">
-              <li>Shadow DOM: your CSS stays yours</li>
-              <li>Never throws into your page</li>
-              <li>Works on mobile web as a bottom sheet</li>
-            </ul>
-          </header>
-
-          <div class="code reveal">
-            <div class="code__bar">
-              <span>index.html</span>
-              <button class="code__copy" type="button" data-copy>
-                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="2" /><path d="M3 10.5V4.5A1.5 1.5 0 0 1 4.5 3h6" /></svg>
-                <span data-copy-label>Copy</span>
-              </button>
-            </div>
-            <pre data-code><span class="t-tag">&lt;script</span>
-  <span class="t-attr">src</span>=<span class="t-str">"https://cdn.z2d.dev/z2d.js"</span>
-  <span class="t-attr">data-project</span>=<span class="t-str">"acme"</span>
-  <span class="t-attr">async</span>
-<span class="t-tag">&gt;&lt;/script&gt;</span></pre>
-            <div class="code__bar code__bar--sub"><span>Optional: trigger on a moment that matters</span></div>
-            <pre><span class="t-fn">z2d</span>(<span class="t-str">"show"</span>, { <span class="t-attr">study</span>: <span class="t-str">"new-reports"</span> });
-<span class="t-fn">z2d</span>(<span class="t-str">"identify"</span>, { <span class="t-attr">userId</span>, <span class="t-attr">plan</span>: <span class="t-str">"pro"</span> });</pre>
+          <div class="two reveal">
+            <article class="two__card">
+              <p class="two__tag">If you don’t do interviews</p>
+              <h3>z2d does them for you.</h3>
+              <p>With people who just used the feature. No calls to book.</p>
+            </article>
+            <article class="two__card">
+              <p class="two__tag">If you already do</p>
+              <h3>Fill the gaps between them.</h3>
+              <p>More of the why than analytics can give you.</p>
+            </article>
           </div>
         </div>
       </section>
