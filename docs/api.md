@@ -23,12 +23,16 @@ All bodies are JSON unless noted. Errors are `{ "error": "<human readable>" }`
 with a 4xx/5xx status. Ids (`sessionId`, `projectId`) must match
 `[A-Za-z0-9_-]{1,80}`.
 
-## Privacy: what is kept
+## Raw data and the privacy switch
 
-Raw recordings are deleted right after processing. As soon as `result.json`
-is written, every other file in `data/sessions/<id>/` is removed (audio,
-transcript, interaction log, signals, tasks, checkpoint, study copy). What
-remains:
+By default every file stays in `data/sessions/<id>/`: the recordings and logs
+are the demo output for now.
+
+`Z2D_DELETE_RAW_AFTER_PROCESSING=1` turns on the privacy promise: as soon as
+`result.json` is written, every other file in the session folder is removed
+(audio, transcript, interaction log, signals, tasks, checkpoint, study copy),
+`meta.purgedAt` is set, and audio posted after `/result` is accepted (`204`)
+and discarded. What remains then:
 
 - `meta.json`: ids, status, timestamps, user agent, origin, page URL without
   query or fragment, consent, `mode`, `profile` (the short answers to `ask`),
@@ -38,8 +42,8 @@ remains:
   summary. Never the full transcript or any agent line.
 - `data/outbox/<id>.json`: the notification, i.e. the same `result.json`.
 
-Audio posted after `/result` is accepted (`204`) and discarded. Upload audio
-*before* the result if it should exist at all until processing.
+Either way, page URLs are stored without query or fragment and quotes are
+capped at 160 characters.
 
 ## Endpoints
 
@@ -140,8 +144,9 @@ Stored as `audio.webm` (or `audio.mp4`). Add `?append=1` to append a chunk
 instead of replacing: MediaRecorder timeslice chunks concatenate into one
 valid file, so the engine can stream chunks during the session. Response `204`.
 
-Send audio before `/result`: once a session is finalised, audio is discarded
-(`204`). It does not trigger processing and is deleted after processing.
+Audio does not trigger processing. With `Z2D_DELETE_RAW_AFTER_PROCESSING=1`,
+send it before `/result`: after that it is discarded (`204`) and deleted with
+the other raw files on processing.
 
 ### `POST /v1/sessions/:id/result` — finalise
 
@@ -178,8 +183,8 @@ until processed). `404` if unknown.
 
 ### `GET /v1/sessions/:id/audio`
 
-Streams the recording while it still exists (before processing). `404` after
-processing, since raw audio is deleted then.
+Streams the recording. `404` if none, or after processing when
+`Z2D_DELETE_RAW_AFTER_PROCESSING=1` deleted it.
 
 ### `GET /v1/projects/:projectId/sessions`
 
@@ -207,7 +212,7 @@ Pass `studyId` and `tasks` (with `success`) straight into `POST /v1/sessions`.
 
 ### `GET /health`
 
-`{ "ok": true, "voice": "openai-realtime" | "mock", "summarizer": "mock", "notifier": ["outbox", "webhook"?] }`.
+`{ "ok": true, "voice": "openai-realtime" | "mock", "summarizer": "mock", "notifier": ["outbox", "webhook"?], "deleteRaw": false }`.
 
 ## Success checks (false success)
 
@@ -229,14 +234,14 @@ Without a `success` check a *Complete* is reported as `completed` with
 apps/api/data/                      # Z2D_DATA_DIR; gitignored
   projects/<projectId>/study.json   # study config (GET /v1/projects/:pid/study); demo seeded
   sessions/<sessionId>/
-    meta.json          # Meta, below                          (kept)
-    result.json        # Result, written by processing        (kept)
-    study.json         # tasks/reward as sent to POST /v1/sessions   ┐
-    checkpoint.json    # latest checkpoint (optional)                │ raw: deleted
-    transcript.json    # TranscriptEntry[]                           │ right after
-    interactions.json  # Interaction[]                               │ result.json
-    signals.json       # Signal[]                                    │ is written
-    tasks.json         # TaskResult[] joined with the task prompt    │
+    meta.json          # Meta, below                          (always kept)
+    result.json        # Result, written by processing        (always kept)
+    study.json         # tasks/reward as sent to POST /v1/sessions   ┐ raw: kept by default;
+    checkpoint.json    # latest checkpoint (optional)                │ deleted right after
+    transcript.json    # TranscriptEntry[]                           │ result.json is written
+    interactions.json  # Interaction[]                               │ when
+    signals.json       # Signal[]                                    │ Z2D_DELETE_RAW_AFTER_
+    tasks.json         # TaskResult[] joined with the task prompt    │ PROCESSING=1
     audio.webm         # user's mic (or audio.mp4)                   ┘
   outbox/<sessionId>.json   # what the mock notifier "sent" to the company
 ```
@@ -294,6 +299,7 @@ Notification payload (outbox file and webhook body):
 | database | folder under `data/` | — |
 | processing queue | in-process, serial | (pluggable `ProcessingQueue`) |
 | summary + quotes | deterministic `MockSummarizer` | none yet: no external AI call (local vs cloud model undecided) |
+| raw data | kept in the session folder | `Z2D_DELETE_RAW_AFTER_PROCESSING=1` → deleted after processing |
 | notify company | `data/outbox/<id>.json` + log line | `Z2D_WEBHOOK_URL` → also POSTs the payload |
 | voice token | `provider: "mock"` / `501` | `OPENAI_API_KEY` → OpenAI Realtime ephemeral key (`Z2D_REALTIME_MODEL`, `Z2D_REALTIME_VOICE`) |
 
