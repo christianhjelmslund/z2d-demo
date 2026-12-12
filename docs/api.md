@@ -1,0 +1,274 @@
+# z2d API (`apps/api`)
+
+The backend for the widget. The browser starts a session, uploads what it
+recorded, the API stores it in a folder, processes it into a result and sends
+that result to the company. Everything heavy is behind an interface and mocked
+by default, so it runs with no keys and no database.
+
+```
+widget ──POST /v1/sessions──────────────▶ api ── mints voice token (or "mock")
+widget ──POST /v1/sessions/:id/checkpoint▶ api ── data/sessions/<id>/checkpoint.json (optional, during the session)
+widget ──POST /v1/sessions/:id/audio─────▶ api ── data/sessions/<id>/audio.webm
+widget ──POST /v1/sessions/:id/result────▶ api ── writes session files, enqueues processing
+                                              └─▶ processor ── result.json
+                                                     └─▶ notifier ── data/outbox/<id>.json (+ webhook)
+dashboard ──GET /v1/projects/:pid/sessions, GET /v1/sessions/:id
+```
+
+Run it: `pnpm api` (port **3003**, override with `PORT`). CORS is open (`*`) for
+local dev. Data lives in `apps/api/data/` (override with `Z2D_DATA_DIR`),
+gitignored and created on start.
+
+All bodies are JSON unless noted. Errors are `{ "error": "<human readable>" }`
+with a 4xx/5xx status. Ids (`sessionId`, `projectId`) must match
+`[A-Za-z0-9_-]{1,80}`.
+
+## Endpoints
+
+### `POST /v1/sessions` — start a session
+
+Called by the engine after the user accepted consent, before connecting voice.
+
+Request:
+
+```jsonc
+{
+  "projectId": "acme",            // required
+  "studyId": "export-v2",         // optional
+  "tasks": [                      // the study's tasks, as shown to the user
+    {
+      "id": "export",
+      "prompt": "Export last month's report as CSV",
+      // optional: how the server verifies a "Complete". See "Success checks".
+      "success": { "path": "/reports/export/done" }
+    }
+  ],
+  "reward": "€20 credit",         // optional
+  "pageUrl": "https://app.acme.com/reports",  // optional, also taken from Referer
+  "consent": { "given": true, "at": 1765540000000, "text": "..." }  // optional; default: given now
+}
+```
+
+Response `201`:
+
+```jsonc
+{
+  "sessionId": "s_m4k2x9_a1b2c3d4",
+  "voice": {
+    "provider": "openai-realtime",          // or "mock" when no key is configured
+    "clientSecret": "ek_...",               // ephemeral, "" for mock
+    "callsUrl": "https://api.openai.com/v1/realtime/calls",
+    "model": "gpt-realtime",
+    "expiresAt": 1765540600000              // epoch ms
+  }
+}
+```
+
+`voice.provider === "mock"` means the server has no voice key: the widget must
+use its offline mock provider. Starting a session never fails for lack of a
+voice key. If the key is set but minting fails, the response is still `201`
+with `provider: "mock"` and a `voiceError` string next to `voice`.
+
+This creates `data/sessions/<sessionId>/meta.json` with status `started`.
+
+### `POST /v1/voice/token` — mint a voice token only
+
+For a widget that already has a session id (reconnect after a drop).
+
+Request: `{ "sessionId"?: string }` (optional, for logging). Response `200`: a
+`voice` object as above. With no `OPENAI_API_KEY`: `501`
+`{ "error": "Voice is not configured on this server (OPENAI_API_KEY unset). Use the mock provider." }`.
+Upstream failure: `502`.
+
+### `POST /v1/sessions/:id/checkpoint` — save progress (optional)
+
+Send every ~15 s during the session and on `pagehide` (with `keepalive: true`
+or `navigator.sendBeacon`, which sends `text/plain`: the API accepts any
+content type here and parses the body as JSON). Same shape as the final
+result, every field optional; each call replaces the previous checkpoint.
+
+```jsonc
+{ "projectId": "acme", "transcript": [...], "tasks": [...], "interactions": [...], "signals": [...], "durationMs": 61000 }
+```
+
+Response `204`. If no final result arrives within `Z2D_ABANDON_AFTER_MS`
+(default 10 min) after the last checkpoint, the server finalises the session
+from the checkpoint with `finished: false` and processes it as usual, so a
+closed tab still produces a result.
+
+### `POST /v1/sessions/:id/audio` — upload the user's mic recording
+
+Body: raw bytes (`Content-Type: audio/webm` or `audio/mp4`), up to 50 MB.
+Stored as `audio.webm` (or `audio.mp4`). Add `?append=1` to append a chunk
+instead of replacing: MediaRecorder timeslice chunks concatenate into one
+valid file, so the engine can stream chunks during the session. Response `204`.
+
+Audio may arrive before or after `/result`; it does not trigger processing.
+
+### `POST /v1/sessions/:id/result` — finalise
+
+Body: the engine's `SessionResult` (`packages/widget/src/session/result.ts`),
+up to 10 MB:
+
+```jsonc
+{
+  "sessionId": "s_m4k2x9_a1b2c3d4",   // must equal :id
+  "projectId": "acme",
+  "studyId": "export-v2",
+  "provider": "openai-realtime",
+  "startedAt": 1765540000000,         // epoch ms; all other times are ms since this
+  "durationMs": 184000,
+  "finished": true,
+  "pageUrl": "https://app.acme.com/reports",
+  "transcript": [ { "speaker": "agent" | "user", "text": "...", "at": 1200, "final": true } ],
+  "tasks": [ { "taskId": "export", "outcome": "completed" | "stuck" | "abandoned",
+               "ease": 5 /* 1..7 or null */, "startedAt": 30000, "endedAt": 95000, "nudges": 0 } ],
+  "interactions": [ { "type": "click" | "hover" | "page", "at": 31000, "target": "\"Export\"", "path": "/reports" } ],
+  "signals": [ { "kind": "rage-click" | "repeated-hover", "text": "hovered \"Export\" 3x without clicking", "at": 40000 } ]
+}
+```
+
+Response `202` `{ "sessionId": "...", "status": "finalized" }`. Processing runs
+in the background. Idempotent: posting again overwrites the files and
+reprocesses. A session id the server has not seen is accepted (folder created)
+so an upload after a server restart is not lost.
+
+### `GET /v1/sessions/:id`
+
+Response `200` `{ "meta": Meta, "result": Result | null }` (`result` is null
+until processed). `404` if unknown.
+
+### `GET /v1/sessions/:id/audio`
+
+Streams the recording for the replay player. `404` if none.
+
+### `GET /v1/projects/:projectId/sessions`
+
+Response `200` `{ "sessions": Meta[] }`, newest first. Optional `?studyId=`.
+
+### `GET /health`
+
+`{ "ok": true, "voice": "openai-realtime" | "mock", "summarizer": "mock" | "anthropic", "notifier": ["outbox", "webhook"?] }`.
+
+## Success checks (false success)
+
+A task may carry `success` in the start request. A user who pressed *Complete*
+but whose interaction log never satisfies the check during the task window is
+reported as `false-success`. Supported checks (all given fields must match):
+
+| field | matches when, between the task's `startedAt` and `endedAt` |
+| --- | --- |
+| `path` | a `page` interaction's path (or a click's `path`) contains this string |
+| `clicked` | a `click` interaction's `target` contains this string (case-insensitive) |
+
+Without a `success` check a *Complete* is reported as `completed` with
+`verified: null`.
+
+## Folder layout ("the database")
+
+```
+apps/api/data/                      # Z2D_DATA_DIR; gitignored
+  sessions/<sessionId>/
+    meta.json          # Meta, below
+    study.json         # tasks/reward as sent to POST /v1/sessions
+    checkpoint.json    # latest checkpoint (optional)
+    transcript.json    # TranscriptEntry[]
+    interactions.json  # Interaction[]
+    signals.json       # Signal[]
+    tasks.json         # TaskResult[] joined with the task prompt
+    audio.webm         # user's mic (or audio.mp4)
+    result.json        # Result, written by processing
+  outbox/<sessionId>.json   # what the mock notifier "sent" to the company
+```
+
+`Meta`:
+
+```jsonc
+{
+  "sessionId": "...", "projectId": "acme", "studyId": "export-v2",
+  "status": "started" | "finalized" | "processed" | "failed",
+  "createdAt": 1765540000000, "updatedAt": ..., "finalizedAt": ..., "processedAt": ...,
+  "userAgent": "Mozilla/5.0 ...", "origin": "https://app.acme.com", "pageUrl": "...",
+  "consent": { "given": true, "at": 1765540000000 },
+  "voiceProvider": "openai-realtime", "provider": "openai-realtime",
+  "startedAt": 1765540000000, "durationMs": 184000, "finished": true,
+  "abandoned": false, "hasAudio": true, "error": null
+}
+```
+
+`Result` (`result.json`, also the notification payload's `result`):
+
+```jsonc
+{
+  "sessionId": "...", "projectId": "acme", "studyId": "export-v2",
+  "processedAt": 1765540200000, "summarizer": "mock",
+  "finished": true, "durationMs": 184000,
+  "tasks": [
+    { "taskId": "export", "prompt": "Export last month's report as CSV",
+      "outcome": "completed" | "false-success" | "stuck" | "abandoned",
+      "reported": "completed",          // what the user pressed
+      "verified": true | false | null,  // success check result, null if no check
+      "ease": 5, "durationMs": 65000, "nudges": 0,
+      "clicks": 7, "pages": ["/reports", "/reports/export"], "longestIdleMs": 12000,
+      "signals": ["hovered \"Export\" 3x without clicking"] }
+  ],
+  "ease": { "mean": 4.5, "ratings": [5, 4] },
+  "signals": [ { "kind": "rage-click", "text": "...", "at": 40000, "taskId": "export" } ],
+  "quotes": [ { "text": "I expected the export to be under the share menu.", "at": 52000, "taskId": "export" } ],
+  "summary": "1 of 2 tasks completed ...",
+  "themes": ["navigation"]
+}
+```
+
+Notification payload (outbox file and webhook body):
+
+```jsonc
+{ "event": "session.processed", "sentAt": 1765540200000, "sessionId": "...", "projectId": "acme", "studyId": "export-v2", "result": Result }
+```
+
+## What is mocked
+
+| piece | default (no env) | real (env set) |
+| --- | --- | --- |
+| database | folder under `data/` | — |
+| processing queue | in-process, serial | (pluggable `ProcessingQueue`) |
+| summary + quotes | deterministic `MockSummarizer` | `ANTHROPIC_API_KEY` → Claude (`Z2D_SUMMARY_MODEL`) |
+| notify company | `data/outbox/<id>.json` + log line | `Z2D_WEBHOOK_URL` → also POSTs the payload |
+| voice token | `provider: "mock"` / `501` | `OPENAI_API_KEY` → OpenAI Realtime ephemeral key (`Z2D_REALTIME_MODEL`, `Z2D_REALTIME_VOICE`) |
+
+Keys come from env only (`apps/api/.env`, see `apps/api/.env.example`). Never commit `.env`.
+
+## Try it
+
+```bash
+pnpm api
+```
+
+```bash
+SID=$(curl -s localhost:3003/v1/sessions -H 'content-type: application/json' \
+  -d '{"projectId":"acme","studyId":"export-v2","tasks":[{"id":"export","prompt":"Export last month as CSV","success":{"path":"/export/done"}},{"id":"share","prompt":"Share the report with a teammate"}]}' \
+  | node -pe 'JSON.parse(require("fs").readFileSync(0)).sessionId')
+
+curl -s localhost:3003/v1/sessions/$SID/result -H 'content-type: application/json' -d '{
+  "sessionId":"'$SID'","projectId":"acme","studyId":"export-v2","provider":"mock",
+  "startedAt":1765540000000,"durationMs":120000,"finished":true,"pageUrl":"http://localhost/reports",
+  "transcript":[
+    {"speaker":"agent","text":"How do you usually share reports?","at":2000,"final":true},
+    {"speaker":"user","text":"Honestly I never found where export lives, I expected it under the share menu.","at":5000,"final":true}],
+  "tasks":[
+    {"taskId":"export","outcome":"completed","ease":3,"startedAt":10000,"endedAt":60000,"nudges":1},
+    {"taskId":"share","outcome":"stuck","ease":2,"startedAt":62000,"endedAt":110000,"nudges":2}],
+  "interactions":[
+    {"type":"page","at":0,"target":"/reports","path":"/reports"},
+    {"type":"click","at":15000,"target":"\"Share\"","path":"/reports"},
+    {"type":"click","at":15300,"target":"\"Share\"","path":"/reports"},
+    {"type":"click","at":15600,"target":"\"Share\"","path":"/reports"}],
+  "signals":[{"kind":"rage-click","text":"clicked \"Share\" 3x in a row quickly","at":15600}]}'
+
+sleep 1
+curl -s localhost:3003/v1/sessions/$SID | node -pe 'JSON.stringify(JSON.parse(require("fs").readFileSync(0)).result, null, 2)'
+ls apps/api/data/sessions/$SID apps/api/data/outbox
+```
+
+Here `export` comes back as `false-success`: the user pressed Complete but never
+reached `/export/done`.
