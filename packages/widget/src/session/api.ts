@@ -1,6 +1,6 @@
-// Client for apps/api: one call to start a session (returns the voice token),
-// one to upload results at the end. All optional: with no apiUrl the widget
-// runs fully offline with the mock provider.
+// Client for apps/api (contract: docs/api.md): start a session (returns the
+// voice token, provider "mock" when the server has no voice key), then upload
+// the result and the mic recording at the end.
 
 import type { VoiceToken } from "./voice/types";
 import type { SessionResult } from "./result";
@@ -12,7 +12,7 @@ export interface StartedSession {
 
 export async function startRemoteSession(
   apiUrl: string,
-  body: { projectId: string; studyId?: string; tasks: { id: string; prompt: string }[]; reward?: string },
+  body: { projectId: string; studyId?: string; tasks: { id: string; prompt: string }[]; reward?: string; pageUrl?: string },
 ): Promise<StartedSession> {
   let res: Response;
   try {

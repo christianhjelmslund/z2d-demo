@@ -67,4 +67,3 @@ export interface VoiceProvider {
   close(): void;
 }
 
-export type VoiceProviderFactory = (events: VoiceProviderEvents) => VoiceProvider;

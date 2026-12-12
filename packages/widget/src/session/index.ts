@@ -1,10 +1,11 @@
 // Session engine entry. Loaded lazily by the widget after the user clicks Start:
 //   const { createSession } = await import("./session");
 //
-// Which voice provider runs is decided by the z2d <script> tag (or configureSession):
-//   data-api="https://api.example.com"   our backend: mints voice tokens, stores results
-//   data-voice="mock" | "openai"         default: "openai" when data-api is set, else "mock"
-// With no data-api the whole session runs offline on a scripted mock agent.
+// Configured by the z2d <script> tag (or configureSession):
+//   data-api="https://api.example.com"   backend (docs/api.md); default http://localhost:3003
+//   data-voice="mock"                    force the offline mock agent
+// The voice provider follows the API: when it has no voice key it answers
+// provider "mock", and when it is unreachable we run offline on the mock too.
 
 import type { CreateSession, SessionConfig } from "./contract";
 import { startRemoteSession, uploadResult } from "./api";
@@ -16,11 +17,12 @@ import type { SessionResult } from "./result";
 import { createMockProvider, type MockOptions } from "./voice/mock";
 import { createOpenAIProvider } from "./voice/openai";
 
-export type VoiceProviderName = "mock" | "openai";
+export const DEFAULT_API_URL = "http://localhost:3003";
 
 export interface SessionOptions {
   apiUrl?: string;
-  voice?: VoiceProviderName;
+  /** "mock" forces the offline agent; "auto" (default) follows the API's answer. */
+  voice?: "auto" | "mock";
   mock?: MockOptions;
 }
 
@@ -31,41 +33,41 @@ export function configureSession(opts: SessionOptions): void {
   overrides = { ...overrides, ...opts };
 }
 
-export function resolveOptions(): SessionOptions {
+export function resolveOptions(): Required<Pick<SessionOptions, "apiUrl" | "voice">> & SessionOptions {
   const tag = typeof document !== "undefined" ? document.querySelector<HTMLScriptElement>("script[data-project]") : null;
-  const apiUrl = overrides.apiUrl ?? tag?.dataset.api ?? undefined;
-  const voiceAttr = overrides.voice ?? (tag?.dataset.voice as VoiceProviderName | undefined);
-  return { apiUrl, voice: voiceAttr ?? (apiUrl ? "openai" : "mock"), mock: overrides.mock };
+  return {
+    apiUrl: overrides.apiUrl ?? tag?.dataset.api ?? DEFAULT_API_URL,
+    voice: overrides.voice ?? (tag?.dataset.voice === "mock" ? "mock" : "auto"),
+    mock: overrides.mock,
+  };
 }
 
 export const createSession: CreateSession = (config: SessionConfig, events) => {
   const opts = resolveOptions();
   const deps: EngineDeps = {
-    provider: opts.voice === "openai" ? createOpenAIProvider : (ev) => createMockProvider(ev, opts.mock),
+    provider: (ev, token) =>
+      // TODO(voice): the OpenAI Realtime WebRTC provider is written but untested against a live key.
+      opts.voice !== "mock" && token?.provider === "openai-realtime" && token.clientSecret
+        ? createOpenAIProvider(ev)
+        : createMockProvider(ev, opts.mock),
     acquireMic,
     releaseMic: releaseStream,
     meter: createLevelMeter,
     recorder: startVoiceRecorder,
     interactions: startInteractionLog,
+    startRemote: () =>
+      startRemoteSession(opts.apiUrl, {
+        projectId: config.projectId,
+        studyId: config.studyId,
+        tasks: config.tasks,
+        reward: config.reward,
+        pageUrl: location.origin + location.pathname,
+      }),
     onResult: (result: SessionResult, audio: Blob | null) =>
-      opts.apiUrl ? uploadResult(opts.apiUrl, result, audio) : console.info("[z2d] session result (no data-api set, not uploaded)", result),
+      result.sessionId.startsWith("local-")
+        ? console.info("[z2d] session result (API unreachable, not uploaded)", result)
+        : uploadResult(opts.apiUrl, result, audio),
   };
-  if (opts.voice === "openai") {
-    if (!opts.apiUrl) {
-      deps.configError = "Voice agent isn't configured: set data-api on the z2d script tag.";
-    } else {
-      const apiUrl = opts.apiUrl;
-      deps.startRemote = () =>
-        startRemoteSession(apiUrl, {
-          projectId: config.projectId,
-          studyId: config.studyId,
-          tasks: config.tasks,
-          reward: config.reward,
-        });
-    }
-  } else if (opts.voice !== "mock") {
-    deps.configError = `Unknown voice provider "${opts.voice}".`;
-  }
   return createEngine(config, events, deps);
 };
 

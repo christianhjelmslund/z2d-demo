@@ -13,7 +13,7 @@ import * as prompts from "./prompts";
 import type { SessionResult, TaskOutcome, TaskResult } from "./result";
 import type { VoiceRecorder } from "./recorder";
 import type { StartedSession } from "./api";
-import type { VoiceProvider, VoiceProviderFactory } from "./voice/types";
+import type { VoiceProvider, VoiceProviderEvents, VoiceToken } from "./voice/types";
 
 export interface Timing {
   /** Quiet time in a task before the agent nudges. */
@@ -38,7 +38,8 @@ export const DEFAULT_TIMING: Timing = {
 };
 
 export interface EngineDeps {
-  provider: VoiceProviderFactory;
+  /** Picks the provider; `token` is what the API returned (absent when offline). */
+  provider(events: VoiceProviderEvents, token?: VoiceToken): VoiceProvider;
   acquireMic(): Promise<MediaStream>;
   releaseMic(stream: MediaStream): void;
   meter?(stream: MediaStream): LevelMeter;
@@ -181,10 +182,16 @@ export function createEngine(config: SessionConfig, events: SessionEvents, deps:
     setPhase("connecting");
     startedAt = Date.now();
     try {
-      const remote = deps.startRemote ? await deps.startRemote() : null;
+      // No backend reachable: keep going offline (mock voice, result only logged).
+      const remote = deps.startRemote
+        ? await deps.startRemote().catch((err) => {
+            console.warn("[z2d] API unreachable, running offline:", err?.message ?? err);
+            return null;
+          })
+        : null;
       if (ended) return;
       if (remote) sessionId = remote.sessionId;
-      provider = deps.provider(providerEvents);
+      provider = deps.provider(providerEvents, remote?.voice);
       await provider.connect({ mic, briefing: prompts.briefing(config), token: remote?.voice });
     } catch (err) {
       return fail(err instanceof Error ? err.message : "Couldn't connect to the interviewer.");
