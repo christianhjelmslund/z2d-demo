@@ -202,7 +202,7 @@ apps/api/data/                      # Z2D_DATA_DIR; gitignored
 {
   "sessionId": "...", "projectId": "acme", "studyId": "export-v2",
   "processedAt": 1765540200000, "summarizer": "mock",
-  "finished": true, "durationMs": 184000,
+  "finished": true, "abandoned": false, "durationMs": 184000,
   "tasks": [
     { "taskId": "export", "prompt": "Export last month's report as CSV",
       "outcome": "completed" | "false-success" | "stuck" | "abandoned",

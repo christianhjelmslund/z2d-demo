@@ -1,0 +1,240 @@
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createApp, sweepAbandoned } from "../src/app.js";
+import { MultiNotifier, OutboxNotifier } from "../src/notifier.js";
+import { InProcessQueue, Processor } from "../src/processor.js";
+import { SessionStore } from "../src/store.js";
+import { MockSummarizer } from "../src/summarizer.js";
+import type { Result } from "../src/types.js";
+import type { VoiceMinter } from "../src/voice.js";
+
+let dataDir: string;
+let store: SessionStore;
+let queue: InProcessQueue;
+const logs: string[] = [];
+
+function makeApp(voice: VoiceMinter | null = null) {
+  return createApp({ store, queue, voice, log: (m) => logs.push(m) });
+}
+
+beforeEach(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "z2d-api-"));
+  store = new SessionStore(dataDir);
+  await store.init();
+  const processor = new Processor(store, new MockSummarizer(), new MultiNotifier([new OutboxNotifier(store, (m) => logs.push(m))]), (m) =>
+    logs.push(m),
+  );
+  queue = new InProcessQueue((id) => processor.process(id).then(() => undefined));
+  logs.length = 0;
+});
+
+afterEach(async () => {
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+const json = (body: unknown) => ({
+  method: "POST",
+  headers: { "content-type": "application/json", "user-agent": "vitest" },
+  body: JSON.stringify(body),
+});
+
+const study = {
+  projectId: "acme",
+  studyId: "export-v2",
+  reward: "€20 credit",
+  tasks: [
+    { id: "export", prompt: "Export last month as CSV", success: { path: "/export/done" } },
+    { id: "share", prompt: "Share the report with a teammate" },
+    { id: "filter", prompt: "Filter to EU customers", success: { clicked: "Apply filter" } },
+  ],
+};
+
+function upload(sessionId: string) {
+  return {
+    sessionId,
+    projectId: "acme",
+    studyId: "export-v2",
+    provider: "mock",
+    startedAt: 1_765_540_000_000,
+    durationMs: 200_000,
+    finished: true,
+    pageUrl: "http://localhost/reports",
+    transcript: [
+      { speaker: "agent", text: "How do you usually share reports?", at: 2000, final: true },
+      { speaker: "user", text: "Honestly I never found where export lives, I expected it under the share menu.", at: 5000, final: true },
+      { speaker: "user", text: "ok", at: 6000, final: true },
+      { speaker: "user", text: "This part was easy and quick, I like the filter panel.", at: 150_000, final: true },
+      { speaker: "user", text: "partial words", at: 151_000, final: false },
+    ],
+    tasks: [
+      { taskId: "export", outcome: "completed", ease: 3, startedAt: 10_000, endedAt: 60_000, nudges: 1 },
+      { taskId: "share", outcome: "stuck", ease: 2, startedAt: 62_000, endedAt: 110_000, nudges: 2 },
+      { taskId: "filter", outcome: "completed", ease: 6, startedAt: 120_000, endedAt: 180_000, nudges: 0 },
+    ],
+    interactions: [
+      { type: "page", at: 0, target: "/reports", path: "/reports" },
+      { type: "click", at: 15_000, target: '"Share"', path: "/reports" },
+      { type: "click", at: 15_300, target: '"Share"', path: "/reports" },
+      { type: "click", at: 15_600, target: '"Share"', path: "/reports" },
+      { type: "page", at: 125_000, target: "/reports/filters", path: "/reports/filters" },
+      { type: "click", at: 130_000, target: '"Apply filter"', path: "/reports/filters" },
+    ],
+    signals: [{ kind: "rage-click", text: 'clicked "Share" 3x in a row quickly', at: 15_600 }],
+  };
+}
+
+describe("ingest → process → result", () => {
+  it("stores the session folder, writes result.json and an outbox entry", async () => {
+    const app = makeApp();
+
+    const start = await app.request("/v1/sessions", json(study));
+    expect(start.status).toBe(201);
+    const { sessionId, voice } = (await start.json()) as { sessionId: string; voice: { provider: string } };
+    expect(sessionId).toMatch(/^s_/);
+    expect(voice.provider).toBe("mock");
+
+    const audio = await app.request(`/v1/sessions/${sessionId}/audio`, {
+      method: "POST",
+      headers: { "content-type": "audio/webm" },
+      body: new Uint8Array([1, 2, 3]),
+    });
+    expect(audio.status).toBe(204);
+    await app.request(`/v1/sessions/${sessionId}/audio?append=1`, {
+      method: "POST",
+      headers: { "content-type": "audio/webm" },
+      body: new Uint8Array([4, 5]),
+    });
+
+    const fin = await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
+    expect(fin.status).toBe(202);
+    await queue.idle();
+
+    const dir = join(dataDir, "sessions", sessionId);
+    expect((await readdir(dir)).sort()).toEqual(
+      ["audio.webm", "interactions.json", "meta.json", "result.json", "signals.json", "study.json", "tasks.json", "transcript.json"].sort(),
+    );
+    expect([...(await readFile(join(dir, "audio.webm")))]).toEqual([1, 2, 3, 4, 5]);
+
+    const tasksFile = JSON.parse(await readFile(join(dir, "tasks.json"), "utf8"));
+    expect(tasksFile[0]).toMatchObject({ taskId: "export", prompt: "Export last month as CSV", outcome: "completed" });
+
+    const result = JSON.parse(await readFile(join(dir, "result.json"), "utf8")) as Result;
+    expect(result.tasks.map((t) => [t.taskId, t.outcome, t.verified])).toEqual([
+      ["export", "false-success", false],
+      ["share", "stuck", null],
+      ["filter", "completed", true],
+    ]);
+    expect(result.ease).toEqual({ mean: 3.7, ratings: [3, 2, 6] });
+    expect(result.tasks[0].clicks).toBe(3);
+    expect(result.tasks[0].signals).toEqual(['clicked "Share" 3x in a row quickly']);
+    expect(result.tasks[2].pages).toEqual(["/reports/filters"]);
+    expect(result.signals[0].taskId).toBe("export");
+    expect(result.quotes.map((q) => q.text)).toEqual([
+      "Honestly I never found where export lives, I expected it under the share menu.",
+      "This part was easy and quick, I like the filter panel.",
+    ]);
+    expect(result.quotes[1].taskId).toBe("filter");
+    expect(result.summary).toContain("1 of 3 tasks completed");
+    expect(result.summary).toContain("false success");
+    expect(result.summarizer).toBe("mock");
+
+    const outbox = JSON.parse(await readFile(join(dataDir, "outbox", `${sessionId}.json`), "utf8"));
+    expect(outbox).toMatchObject({ event: "session.processed", sessionId, projectId: "acme", studyId: "export-v2" });
+    expect(outbox.result.summary).toBe(result.summary);
+
+    const got = await app.request(`/v1/sessions/${sessionId}`);
+    const { meta, result: r2 } = (await got.json()) as { meta: Record<string, unknown>; result: Result };
+    expect(meta).toMatchObject({ status: "processed", projectId: "acme", userAgent: "vitest", hasAudio: true, finished: true });
+    expect(meta.consent).toMatchObject({ given: true });
+    expect(r2.sessionId).toBe(sessionId);
+
+    const list = await app.request("/v1/projects/acme/sessions");
+    expect(((await list.json()) as { sessions: unknown[] }).sessions).toHaveLength(1);
+    const other = await app.request("/v1/projects/other/sessions");
+    expect(((await other.json()) as { sessions: unknown[] }).sessions).toHaveLength(0);
+
+    const audioGet = await app.request(`/v1/sessions/${sessionId}/audio`);
+    expect(audioGet.headers.get("content-type")).toBe("audio/webm");
+    expect([...new Uint8Array(await audioGet.arrayBuffer())]).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("mock summarizer is deterministic", async () => {
+    const app = makeApp();
+    const { sessionId } = (await (await app.request("/v1/sessions", json(study))).json()) as { sessionId: string };
+    await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
+    await queue.idle();
+    const a = (await store.readJson<Result>(sessionId, "result.json"))!;
+    await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
+    await queue.idle();
+    const b = (await store.readJson<Result>(sessionId, "result.json"))!;
+    expect({ ...b, processedAt: 0 }).toEqual({ ...a, processedAt: 0 });
+  });
+
+  it("finalises an abandoned session from its last checkpoint (sendBeacon text/plain)", async () => {
+    const app = makeApp();
+    const { sessionId } = (await (await app.request("/v1/sessions", json(study))).json()) as { sessionId: string };
+    const partial = upload(sessionId);
+    const cp = await app.request(`/v1/sessions/${sessionId}/checkpoint`, {
+      method: "POST",
+      headers: { "content-type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ ...partial, tasks: partial.tasks.slice(0, 1), finished: false }),
+    });
+    expect(cp.status).toBe(204);
+
+    expect(await sweepAbandoned(store, queue, 60_000)).toEqual([]); // too fresh
+    expect(await sweepAbandoned(store, queue, 60_000, Date.now() + 61_000)).toEqual([sessionId]);
+    await queue.idle();
+
+    const result = (await store.readJson<Result>(sessionId, "result.json"))!;
+    expect(result.abandoned).toBe(true);
+    expect(result.finished).toBe(false);
+    expect(result.tasks).toHaveLength(1);
+    expect(result.summary).toContain("left before the end");
+  });
+});
+
+describe("validation and voice", () => {
+  it("rejects bad ids and bodies", async () => {
+    const app = makeApp();
+    expect((await app.request("/v1/sessions", json({}))).status).toBe(400);
+    expect((await app.request("/v1/sessions", json({ projectId: "../etc" }))).status).toBe(400);
+    expect((await app.request("/v1/sessions/..%2Fx/result", json({ projectId: "acme" }))).status).toBe(400);
+    expect((await app.request("/v1/sessions/abc/result", json({ sessionId: "other", projectId: "acme" }))).status).toBe(400);
+    expect((await app.request("/v1/sessions/nope")).status).toBe(404);
+    expect((await app.request("/v1/sessions/nope/audio", { method: "POST", body: new Uint8Array([1]) })).status).toBe(404);
+    const bad = await app.request("/v1/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: "{" });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toHaveProperty("error");
+  });
+
+  it("answers CORS preflight", async () => {
+    const res = await makeApp().request("/v1/sessions", {
+      method: "OPTIONS",
+      headers: { origin: "http://localhost:5173", "access-control-request-method": "POST" },
+    });
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("returns 501 for /v1/voice/token without a key", async () => {
+    const res = await makeApp().request("/v1/voice/token", json({}));
+    expect(res.status).toBe(501);
+    expect(((await res.json()) as { error: string }).error).toMatch(/OPENAI_API_KEY/);
+  });
+
+  it("passes a minted token through, and falls back to mock when minting fails", async () => {
+    const ok: VoiceMinter = {
+      provider: "openai-realtime",
+      mint: async () => ({ provider: "openai-realtime", clientSecret: "ek_test", callsUrl: "https://x", model: "m", expiresAt: 1 }),
+    };
+    const res = await makeApp(ok).request("/v1/voice/token", json({}));
+    expect(await res.json()).toMatchObject({ clientSecret: "ek_test" });
+
+    const failing: VoiceMinter = { provider: "openai-realtime", mint: async () => Promise.reject(new Error("boom")) };
+    const start = await makeApp(failing).request("/v1/sessions", json(study));
+    expect(start.status).toBe(201);
+    expect(await start.json()).toMatchObject({ voice: { provider: "mock" }, voiceError: "boom" });
+    expect((await makeApp(failing).request("/v1/voice/token", json({}))).status).toBe(502);
+  });
+});

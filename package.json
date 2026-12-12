@@ -8,6 +8,7 @@
     "typecheck": "pnpm -r typecheck",
     "cdn": "pnpm --filter @z2d/widget cdn",
     "proxy": "pnpm --filter @z2d/inject-proxy start",
+    "api": "pnpm --filter @z2d/api dev",
     "landing": "pnpm --filter @z2d/landing dev"
   }
 }
