@@ -233,9 +233,7 @@ export function createApp(deps: AppDeps) {
   app.get("/v1/projects/:projectId/sessions", async (c) => {
     const projectId = requireId(c.req.param("projectId"), "projectId");
     const studyId = c.req.query("studyId");
-    const metas = (await store.listMetas()).filter(
-      (m) => m.projectId === projectId && (!studyId || m.studyId === studyId),
-    );
+    const metas = (await store.listProjectMetas(projectId)).filter((m) => !studyId || m.studyId === studyId);
     // Live results view: one compact row per session, newest first.
     const sessions = await Promise.all(
       metas.map(async (m) => {

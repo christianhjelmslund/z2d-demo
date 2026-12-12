@@ -4,6 +4,7 @@
 
 import type { Notification, Result } from "./types.js";
 import type { SessionStore } from "./store.js";
+import { boundFetch } from "./store.js";
 
 export interface Notifier {
   readonly name: string;
@@ -27,7 +28,7 @@ export class WebhookNotifier implements Notifier {
   readonly name = "webhook";
   constructor(
     private url: string,
-    private fetchImpl: typeof fetch = fetch,
+    private fetchImpl: typeof fetch = boundFetch,
   ) {}
 
   async notify(n: Notification): Promise<void> {
@@ -60,7 +61,7 @@ export class ProjectNotifier implements Notifier {
     private store: SessionStore,
     /** origin serving results.html, e.g. https://z2d.x.workers.dev */
     private publicOrigin: string,
-    private fetchImpl: typeof fetch = fetch,
+    private fetchImpl: typeof fetch = boundFetch,
     private timeoutMs = 5000,
   ) {}
 

@@ -46,6 +46,12 @@ export interface Blob {
   size: number;
 }
 
+/**
+ * Global fetch, called unbound. Workers throw "Illegal invocation" when fetch
+ * is stored as a property and called as this.fetchImpl(...).
+ */
+export const boundFetch: typeof fetch = (input, init) => fetch(input, init);
+
 export function randomHex(bytes: number): string {
   const a = new Uint8Array(bytes);
   crypto.getRandomValues(a);
@@ -97,6 +103,7 @@ export abstract class SessionStore {
     return this.lock(id, async () => {
       const now = Date.now();
       const prev = await this.getMeta(id);
+      if (!prev) await this.indexSession(patch.projectId, id);
       const next: Meta = {
         status: "started",
         createdAt: now,
@@ -122,6 +129,35 @@ export abstract class SessionStore {
       if (b) return { ...b, type: name.endsWith("mp4") ? "audio/mp4" : "audio/webm" };
     }
     return null;
+  }
+
+  private indexKey(projectId: string): string {
+    return `projects/${checkId(projectId)}/sessions.json`;
+  }
+
+  /**
+   * Per-project list of session ids, so listing a project reads one key
+   * instead of scanning every session (KV list is slow, eventually
+   * consistent, and a full scan runs into Worker per-request limits).
+   */
+  private async indexSession(projectId: string, id: string): Promise<void> {
+    await this.lock(`index:${projectId}`, async () => {
+      const t = await this.readText(this.indexKey(projectId));
+      const ids: string[] = t ? JSON.parse(t) : [];
+      if (!ids.includes(id)) {
+        ids.push(id);
+        await this.writeText(this.indexKey(projectId), JSON.stringify(ids));
+      }
+    });
+  }
+
+  /** Newest first, at most `limit`. Falls back to a full scan for projects from before the index. */
+  async listProjectMetas(projectId: string, limit = 100): Promise<Meta[]> {
+    const t = await this.readText(this.indexKey(projectId));
+    if (!t) return (await this.listMetas()).filter((m) => m.projectId === projectId).slice(0, limit);
+    const ids = (JSON.parse(t) as string[]).slice(-limit);
+    const metas = await Promise.all(ids.map((id) => this.getMeta(id)));
+    return metas.filter((m): m is Meta => !!m).sort((a, b) => b.createdAt - a.createdAt);
   }
 
   async listMetas(): Promise<Meta[]> {

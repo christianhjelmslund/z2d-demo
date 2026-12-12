@@ -2,6 +2,8 @@
 // leaves the server: we exchange it for an ephemeral client secret
 // (OpenAI Realtime, WebRTC) that the widget uses to open its call.
 
+import { boundFetch } from "./store.js";
+
 export interface VoiceToken {
   provider: string;
   clientSecret: string;
@@ -27,7 +29,7 @@ export class OpenAIRealtimeMinter implements VoiceMinter {
     private model = "gpt-realtime",
     private voice = "marin",
     private ttlSeconds = 600,
-    private fetchImpl: typeof fetch = fetch,
+    private fetchImpl: typeof fetch = boundFetch,
   ) {}
 
   async mint(): Promise<VoiceToken> {

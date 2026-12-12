@@ -331,6 +331,7 @@ describe("KV store (Cloudflare Worker)", () => {
     }
     expect(keys).toContain(`outbox/${sessionId}.json`);
     expect(keys).toContain("projects/demo/study.json");
+    expect(JSON.parse(kv.data.get("projects/acme/sessions.json") as string)).toEqual([sessionId]); // per-project index
 
     const list = (await (await app.request("/v1/projects/acme/sessions")).json()) as { sessions: Record<string, unknown>[] };
     expect(list.sessions).toHaveLength(1);
