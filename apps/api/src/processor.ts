@@ -42,6 +42,8 @@ export class Processor {
     private summarizer: Summarizer,
     private notifier: Notifier,
     private log: (msg: string) => void = console.log,
+    /** Z2D_DELETE_RAW_AFTER_PROCESSING: delete raw files once result.json exists. Off by default. */
+    private opts: { deleteRaw?: boolean } = {},
   ) {}
 
   /** Reads the session folder back (not the request) so any queue/worker can run it. */
@@ -102,13 +104,13 @@ export class Processor {
         ...summary,
       };
       await this.store.writeJson(id, "result.json", result);
-      // Privacy: raw recordings and logs go as soon as the result exists.
-      await this.store.purgeRaw(id);
+      // Privacy switch: raw recordings and logs go as soon as the result exists.
+      if (this.opts.deleteRaw) await this.store.purgeRaw(id);
       await this.store.updateMeta(id, {
         projectId: meta.projectId,
         status: "processed",
         processedAt: result.processedAt,
-        purgedAt: Date.now(),
+        purgedAt: this.opts.deleteRaw ? Date.now() : undefined,
         error: null,
       });
 

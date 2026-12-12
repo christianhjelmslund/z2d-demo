@@ -30,14 +30,16 @@ const voice: VoiceMinter | null = env.OPENAI_API_KEY
   ? new OpenAIRealtimeMinter(env.OPENAI_API_KEY, env.Z2D_REALTIME_MODEL || undefined, env.Z2D_REALTIME_VOICE || undefined)
   : null;
 
-const processor = new Processor(store, summarizer, notifier);
+const deleteRaw = env.Z2D_DELETE_RAW_AFTER_PROCESSING === "1";
+const processor = new Processor(store, summarizer, notifier, console.log, { deleteRaw });
 const queue = new InProcessQueue((id) => processor.process(id).then(() => undefined));
 
 const app = createApp({
   store,
   queue,
   voice,
-  info: { summarizer: summarizer.name, notifier: notifiers.map((n) => n.name) },
+  deleteRaw,
+  info: { summarizer: summarizer.name, notifier: notifiers.map((n) => n.name), deleteRaw },
 });
 
 const sweep = () =>
@@ -53,4 +55,5 @@ serve({ fetch: app.fetch, port }, () => {
   console.log(`  voice:      ${voice ? voice.provider : "mock (OPENAI_API_KEY unset)"}`);
   console.log(`  summarizer: ${summarizer.name}`);
   console.log(`  notifier:   ${notifier.name}`);
+  console.log(`  raw files:  ${deleteRaw ? "deleted after processing" : "kept (Z2D_DELETE_RAW_AFTER_PROCESSING=1 to delete)"}`);
 });

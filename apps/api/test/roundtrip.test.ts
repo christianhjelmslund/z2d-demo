@@ -15,18 +15,25 @@ let store: SessionStore;
 let queue: InProcessQueue;
 const logs: string[] = [];
 
+let deleteRaw = false;
+
 function makeApp(voice: VoiceMinter | null = null) {
-  return createApp({ store, queue, voice, log: (m) => logs.push(m) });
+  return createApp({ store, queue, voice, deleteRaw, log: (m) => logs.push(m) });
+}
+
+/** Wires processor + queue; deleteRaw mirrors Z2D_DELETE_RAW_AFTER_PROCESSING=1. */
+function setup(del: boolean) {
+  deleteRaw = del;
+  const log = (m: string) => logs.push(m);
+  const processor = new Processor(store, new MockSummarizer(), new MultiNotifier([new OutboxNotifier(store, log)]), log, { deleteRaw: del });
+  queue = new InProcessQueue((id) => processor.process(id).then(() => undefined));
 }
 
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "z2d-api-"));
   store = new SessionStore(dataDir);
   await store.init();
-  const processor = new Processor(store, new MockSummarizer(), new MultiNotifier([new OutboxNotifier(store, (m) => logs.push(m))]), (m) =>
-    logs.push(m),
-  );
-  queue = new InProcessQueue((id) => processor.process(id).then(() => undefined));
+  setup(false);
   logs.length = 0;
 });
 
@@ -114,10 +121,13 @@ describe("ingest → process → result", () => {
     expect(fin.status).toBe(202);
     await queue.idle();
 
-    // Privacy: raw files are gone once the result exists.
+    // Default: raw files are kept next to the result.
     const dir = join(dataDir, "sessions", sessionId);
-    expect((await readdir(dir)).sort()).toEqual(["meta.json", "result.json"]);
-    expect((await app.request(`/v1/sessions/${sessionId}/audio`)).status).toBe(404);
+    expect((await readdir(dir)).sort()).toEqual(
+      ["audio.webm", "interactions.json", "meta.json", "result.json", "signals.json", "study.json", "tasks.json", "transcript.json"].sort(),
+    );
+    const audioGet = await app.request(`/v1/sessions/${sessionId}/audio`);
+    expect([...new Uint8Array(await audioGet.arrayBuffer())]).toEqual([1, 2, 3, 4, 5]);
 
     const result = JSON.parse(await readFile(join(dir, "result.json"), "utf8")) as Result;
     expect(JSON.stringify(result)).not.toContain("How do you usually share reports?"); // no agent lines / transcript
@@ -156,7 +166,7 @@ describe("ingest → process → result", () => {
       profile: { age: "25-34", role: "PM" },
       pageUrl: "http://localhost/reports", // result overrides start; query always stripped
     });
-    expect(meta.purgedAt).toBeTypeOf("number");
+    expect(meta.purgedAt).toBeUndefined();
     expect(meta.consent).toMatchObject({ given: true });
     expect(r2.sessionId).toBe(sessionId);
 
@@ -167,11 +177,16 @@ describe("ingest → process → result", () => {
 
   });
 
-  it("discards audio that arrives after the result", async () => {
+  it("with Z2D_DELETE_RAW_AFTER_PROCESSING=1 keeps only meta.json and result.json", async () => {
+    setup(true);
     const app = makeApp();
     const { sessionId } = (await (await app.request("/v1/sessions", json(study))).json()) as { sessionId: string };
+    await app.request(`/v1/sessions/${sessionId}/audio`, { method: "POST", headers: { "content-type": "audio/webm" }, body: new Uint8Array([1]) });
     await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
     await queue.idle();
+    expect((await store.getMeta(sessionId))?.purgedAt).toBeTypeOf("number");
+    expect((await app.request(`/v1/sessions/${sessionId}/audio`)).status).toBe(404);
+    expect((await store.readJson<Result>(sessionId, "result.json"))?.tasks[0].outcome).toBe("false-success");
     const late = await app.request(`/v1/sessions/${sessionId}/audio`, { method: "POST", headers: { "content-type": "audio/webm" }, body: new Uint8Array([9]) });
     expect(late.status).toBe(204);
     expect((await readdir(join(dataDir, "sessions", sessionId))).sort()).toEqual(["meta.json", "result.json"]);

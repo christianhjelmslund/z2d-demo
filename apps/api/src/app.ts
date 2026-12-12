@@ -16,6 +16,8 @@ export interface AppDeps {
   voice: VoiceMinter | null;
   info?: Record<string, unknown>;
   log?: (msg: string) => void;
+  /** Mirrors Z2D_DELETE_RAW_AFTER_PROCESSING: late audio is then discarded. */
+  deleteRaw?: boolean;
 }
 
 const MAX_JSON = 10 * 1024 * 1024;
@@ -116,7 +118,7 @@ export function createApp(deps: AppDeps) {
     const id = requireId(c.req.param("id"), "session id");
     const meta = await store.getMeta(id);
     if (!meta) throw new HttpError(404, `Unknown session ${id}. Start it with POST /v1/sessions first.`);
-    if (meta.status !== "started") {
+    if (deps.deleteRaw && meta.status !== "started") {
       // Raw files are purged after processing; audio that arrives after the result is not kept.
       log(`[api] ${id}: audio after finalize discarded`);
       return c.body(null, 204);
