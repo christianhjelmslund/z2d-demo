@@ -37,6 +37,24 @@ export function mountTry(): void {
   if (!form || !tasks || !out) return;
 
   let color = SWATCHES[0];
+
+  // ---- reward: three types, each with a generous default the visitor can edit
+  const REWARD_DEFAULTS: Record<string, string> = {
+    cash: "$50",
+    subscription: "1 month of Pro free",
+    credits: "500 credits",
+  };
+  const rewardInput = form.querySelector<HTMLInputElement>("[name=reward]");
+  form.querySelectorAll<HTMLInputElement>("[name=rewardType]").forEach((r) =>
+    r.addEventListener("change", () => {
+      if (!rewardInput) return;
+      rewardInput.hidden = r.value === "none";
+      if (r.value !== "none") {
+        rewardInput.value = REWARD_DEFAULTS[r.value];
+        rewardInput.select();
+      }
+    }),
+  );
   let snippet = "";
 
   // ---- tasks: 1–3 text rows
@@ -106,12 +124,11 @@ export function mountTry(): void {
     if (!feature) return void featureInput.focus();
     if (!taskList.length) return void tasks.querySelector("input")?.focus();
 
-    let reward = String(data.get("reward") ?? "").trim();
-    // A bare number ("5") would read "…and get 5": treat it as euros.
+    let reward = data.get("rewardType") === "none" ? "" : String(data.get("reward") ?? "").trim();
+    // A bare number ("50") would read "Get 50": give it the unit of the chosen type.
     if (/^\d+([.,]\d+)?$/.test(reward)) {
-      reward = `€${reward}`;
-      const input = form.querySelector<HTMLInputElement>("[name=reward]");
-      if (input) input.value = reward;
+      reward = data.get("rewardType") === "credits" ? `${reward} credits` : "$" + reward;
+      if (rewardInput) rewardInput.value = reward;
     }
     const study: Study = {
       feature,

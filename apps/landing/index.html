@@ -147,10 +147,16 @@
                 </div>
               </fieldset>
 
-              <label class="field">
-                <span class="field__label">Reward <span>Optional · e.g. €5 credit or 1 month free</span></span>
-                <input name="reward" type="text" placeholder="e.g. €5 credit or 1 month free" />
-              </label>
+              <fieldset class="field">
+                <legend class="field__label">Reward <span>Shown up front: “Get …”. Keep it short.</span></legend>
+                <div class="chips" data-reward-types>
+                  <label><input type="radio" name="rewardType" value="cash" checked /><span>Cash</span></label>
+                  <label><input type="radio" name="rewardType" value="subscription" /><span>Subscription</span></label>
+                  <label><input type="radio" name="rewardType" value="credits" /><span>Credits</span></label>
+                  <label><input type="radio" name="rewardType" value="none" /><span>None</span></label>
+                </div>
+                <input name="reward" type="text" value="$50" aria-label="Reward" maxlength="40" />
+              </fieldset>
 
               <div class="field">
                 <span class="field__label">Colour</span>
