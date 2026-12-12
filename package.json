@@ -1,0 +1,10 @@
+{
+  "name": "z2d-ux-at-scale",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "pnpm --filter @z2d/widget dev",
+    "build": "pnpm --filter @z2d/widget build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

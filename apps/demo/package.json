@@ -1,0 +1,5 @@
+{
+  "name": "@z2d/demo",
+  "private": true,
+  "description": "Static host page served by the widget dev server."
+}
