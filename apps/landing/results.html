@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>z2d · Results</title>
+    <meta name="robots" content="noindex" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.3' cy='.25' r='1'%3E%3Cstop offset='0' stop-color='%23acabfb'/%3E%3Cstop offset='.6' stop-color='%235e5ce6'/%3E%3Cstop offset='1' stop-color='%23302e8c'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='14' fill='url(%23g)'/%3E%3C/svg%3E"
+    />
+    <script type="module" src="/src/results.ts"></script>
+  </head>
+  <body>
+    <header class="nav is-scrolled">
+      <div class="container nav__inner">
+        <a class="brand" href="./" aria-label="z2d home">
+          <span class="brand__orb" aria-hidden="true"></span>
+          <span class="brand__word">z2d</span>
+        </a>
+        <a class="btn btn--sm btn--primary" href="./#try">Try it out</a>
+      </div>
+    </header>
+
+    <main class="container results">
+      <header class="results__head">
+        <div>
+          <p class="eyebrow">Results</p>
+          <h1 class="headline" data-title>Live sessions</h1>
+        </div>
+        <p class="live" data-live><span class="live__dot"></span><span data-live-text>Connecting…</span></p>
+      </header>
+
+      <div class="empty" data-empty hidden>
+        <span class="w-orb w-orb--lg empty__orb" aria-hidden="true"></span>
+        <p class="empty__title">Waiting for the first session…</p>
+        <p class="empty__sub">Open the invite on a page with your snippet and finish a session. It appears here within seconds.</p>
+      </div>
+
+      <ol class="feed" data-feed aria-live="polite"></ol>
+    </main>
+  </body>
+</html>

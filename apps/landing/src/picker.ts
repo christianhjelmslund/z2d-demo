@@ -5,7 +5,7 @@
 import { onAccent } from "@z2d/design-system";
 
 const WIDGET_URL: string = import.meta.env.VITE_Z2D_WIDGET_URL ?? "http://localhost:5181/z2d.js";
-const API_URL: string = import.meta.env.VITE_Z2D_API_URL ?? "http://localhost:3003";
+const API_URL: string = import.meta.env.VITE_Z2D_API_URL || "http://localhost:3003";
 const SWATCHES = ["#5e5ce6", "#0a84ff", "#1f9d55", "#ff5a36", "#e8467c", "#1d1d1f"];
 const MAX_TASKS = 3;
 
@@ -34,6 +34,7 @@ export function mountTry(): void {
   const note = $<HTMLElement>("[data-note]");
   const open = $<HTMLButtonElement>("[data-open]");
   const submit = $<HTMLButtonElement>("[data-generate]");
+  const results = $<HTMLAnchorElement>("[data-results]");
   if (!form || !tasks || !out) return;
 
   let color = SWATCHES[0];
@@ -148,6 +149,10 @@ export function mountTry(): void {
     out.innerHTML = highlight(snippet);
     if (copy) copy.disabled = false;
     if (open) open.hidden = false;
+    if (results) {
+      results.href = `results.html?project=${encodeURIComponent(projectId)}`;
+      results.hidden = false;
+    }
 
     // Live preview: the visitor's own widget, mounted with the same attributes.
     mountWidget(attrs, !api);

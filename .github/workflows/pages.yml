@@ -33,7 +33,8 @@ jobs:
         run: pnpm --filter @z2d/landing build --base /z2d-demo/
         env:
           VITE_Z2D_WIDGET_URL: https://peareasy.github.io/z2d-demo/z2d.js
-          # VITE_Z2D_API_URL: set once a public API exists; default is http://localhost:3003
+          # Worker URL: repo Settings → Variables → Z2D_API_URL. Empty = http://localhost:3003
+          VITE_Z2D_API_URL: ${{ vars.Z2D_API_URL }}
 
       - name: Add widget files next to the landing page
         run: cp packages/widget/dist/z2d.js packages/widget/dist/z2d-session.js apps/landing/dist/
