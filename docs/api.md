@@ -320,35 +320,43 @@ Keys come from env only (`apps/api/.env`, see `apps/api/.env.example`). Never co
 
 ## Deploy to Cloudflare (free plan)
 
-`src/worker.ts` serves the same routes as `pnpm api`, storing everything in a
-Workers KV namespace with keys that mirror the folder layout
-(`sessions/<id>/meta.json`, `sessions/<id>/result.json`,
-`projects/<id>/study.json`, `outbox/<id>.json`). Processing runs right after
-`/result` via `ctx.waitUntil`; a cron trigger every 10 min finalises
-abandoned sessions. Audio over 20 MB is not stored on the Worker (KV value
-limit); `meta.audioNote` says so.
+One Worker, named `z2d`, serves everything from one origin:
+`https://z2d.<your-subdomain>.workers.dev/`.
 
-One-time setup, from the repo root:
+- `/v1/*` and `/health` go to the API (`apps/api/src/worker.ts`): the same
+  routes as `pnpm api`.
+- Everything else is static files from `apps/landing/dist`: the landing page,
+  the results page, `z2d.js` and `z2d-session.js`.
 
-```bash
-pnpm --filter @z2d/api exec wrangler login
-```
+Data goes to one shared Workers KV namespace, `Z2D`, for all projects and
+sessions. Its keys mirror the folder layout: `sessions/<id>/meta.json`,
+`sessions/<id>/result.json`, `projects/<id>/study.json`, `outbox/<id>.json`.
 
-```bash
-pnpm --filter @z2d/api exec wrangler kv namespace create Z2D
-```
+Processing runs right after `/result` via `ctx.waitUntil`. A cron trigger
+every 10 minutes finalises abandoned sessions. Audio over 20 MB is not stored
+(KV value limit), and `meta.audioNote` says so.
 
-Paste the printed `id` into `apps/api/wrangler.toml` (replace
-`REPLACE_WITH_KV_NAMESPACE_ID`), then deploy:
+Steps (once), from the repo root:
 
-```bash
-pnpm --filter @z2d/api deploy:worker
-```
+1. Create a free Cloudflare account at https://dash.cloudflare.com/sign-up.
+2. Log in:
+   ```bash
+   npx wrangler login
+   ```
+3. Create the store, then paste the printed `id` into `apps/api/wrangler.toml`
+   in place of `REPLACE_WITH_KV_NAMESPACE_ID`:
+   ```bash
+   npx wrangler kv namespace create Z2D
+   ```
+4. Build the site and deploy, now and after every change:
+   ```bash
+   pnpm run deploy
+   ```
+   Use `pnpm run deploy`, not `pnpm deploy`: `pnpm deploy` is pnpm's own
+   built-in command.
 
-It prints the URL (`https://z2d-api.<your-subdomain>.workers.dev`); use it as
-the widget's `data-api`. Optional: `pnpm --filter @z2d/api exec wrangler secret put OPENAI_API_KEY`
-for real voice tokens. Try it locally first, no login needed:
-`pnpm --filter @z2d/api dev:worker` (port 8787, local KV).
+To try it locally without an account, run `pnpm build:site`, then
+`pnpm --filter @z2d/api dev:worker` (http://localhost:8787, local KV).
 
 ## Try it
 

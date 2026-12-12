@@ -1,12 +1,20 @@
-# Cloudflare Worker for the z2d API (free plan). Same routes as `pnpm api`.
-# Deploy steps: docs/api.md, "Deploy to Cloudflare".
-name = "z2d-api"
+# One Cloudflare Worker (free plan) serves everything from one origin:
+#   /v1/* and /health  -> the z2d API (src/worker.ts, same routes as `pnpm api`)
+#   everything else    -> static files from apps/landing/dist (landing page,
+#                         results page, z2d.js, z2d-session.js)
+# Build + deploy from the repo root: `pnpm run deploy`. Steps: docs/api.md.
+name = "z2d"
 main = "src/worker.ts"
 compatibility_date = "2026-12-01"
 
-# Session data, results, outbox and project studies.
-# Create the namespace once and paste its id below:
-#   pnpm --filter @z2d/api exec wrangler kv namespace create Z2D
+[assets]
+directory = "../landing/dist"
+binding = "ASSETS"
+run_worker_first = ["/v1/*", "/health"]
+
+# One shared namespace for all projects and sessions.
+# Create it once and paste its id below:
+#   npx wrangler kv namespace create Z2D
 [[kv_namespaces]]
 binding = "Z2D"
 id = "REPLACE_WITH_KV_NAMESPACE_ID"
@@ -15,7 +23,7 @@ id = "REPLACE_WITH_KV_NAMESPACE_ID"
 [triggers]
 crons = ["*/10 * * * *"]
 
-# Optional settings. Secrets go through `wrangler secret put OPENAI_API_KEY`,
+# Optional settings. Secrets go through `npx wrangler secret put OPENAI_API_KEY`,
 # never into this file.
 [vars]
 Z2D_DELETE_RAW_AFTER_PROCESSING = "0"

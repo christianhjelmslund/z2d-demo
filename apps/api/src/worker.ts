@@ -1,4 +1,5 @@
 // Cloudflare Workers entry: the same Hono app as src/main.ts, backed by KV.
+// The same Worker serves the landing page and widget files as static assets.
 // Processing runs right after finalize via ctx.waitUntil. A cron trigger
 // (wrangler.toml) finalises abandoned sessions. Deploy: docs/api.md.
 
@@ -11,6 +12,8 @@ import { OpenAIRealtimeMinter } from "./voice.js";
 
 export interface Env {
   Z2D: KVLike;
+  /** Static assets (apps/landing/dist); only /v1/* and /health reach this code first. */
+  ASSETS?: { fetch(req: Request): Promise<Response> };
   OPENAI_API_KEY?: string;
   Z2D_REALTIME_MODEL?: string;
   Z2D_REALTIME_VOICE?: string;
@@ -49,6 +52,8 @@ function wire(env: Env, ctx: Ctx) {
 
 export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
+    const path = new URL(req.url).pathname;
+    if (env.ASSETS && !path.startsWith("/v1/") && path !== "/health") return env.ASSETS.fetch(req);
     const w = wire(env, ctx);
     if (!seeded) {
       await w.store.init(); // seeds projects/demo/study.json once per isolate

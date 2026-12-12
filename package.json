@@ -10,6 +10,7 @@
     "proxy": "pnpm --filter @z2d/inject-proxy start",
     "api": "pnpm --filter @z2d/api dev",
     "landing": "pnpm --filter @z2d/landing dev",
-    "build:site": "pnpm --filter @z2d/widget build && pnpm --filter @z2d/landing build && cp packages/widget/dist/z2d.js packages/widget/dist/z2d-session.js apps/landing/dist/"
+    "build:site": "pnpm --filter @z2d/widget build && pnpm --filter @z2d/landing build && cp packages/widget/dist/z2d.js packages/widget/dist/z2d-session.js apps/landing/dist/",
+    "deploy": "pnpm build:site && pnpm --filter @z2d/api deploy:worker"
   }
 }
