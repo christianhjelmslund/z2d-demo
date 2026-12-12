@@ -165,7 +165,7 @@ export class Widget {
             </div>
             <button class="icon-btn" type="button" data-act="min" aria-label="Minimise">${icons.chevronDown}</button>
           </div>
-          <div class="row">
+          <div class="row actions">
             <button class="btn btn-primary" type="button" data-act="start" data-autofocus>${voice ? "Start chat" : "Start"} <span class="arrow">${icons.arrow}</span></button>
             <button class="btn btn-ghost" type="button" data-act="later">Not now</button>
           </div>
@@ -199,10 +199,10 @@ export class Widget {
           </div>
           <ul class="points">
             <li><span class="ic">${voice ? icons.mic : icons.pointer}</span><span>We record ${voice ? "<strong>your voice</strong> and " : ""}<strong>your clicks on this page</strong>, only during this session.</span></li>
-            <li><span class="ic">${icons.sparkle}</span><span>AI turns it into a summary, then <strong>the recording is deleted</strong>.</span></li>
+            <li><span class="ic">${icons.sparkle}</span><span>AI turns it into a summary for the team. It's only used to improve ${thing}.</span></li>
             <li><span class="ic">${icons.shield}</span><span>We don't want to know who you are. <strong>Stop any time.</strong></span></li>
           </ul>
-          <div class="row">
+          <div class="row actions">
             <button class="btn btn-ghost" type="button" data-act="back">Back</button>
             <button class="btn btn-primary" type="button" data-act="go" data-autofocus>${voice ? icons.mic : ""} Start</button>
           </div>
@@ -253,7 +253,7 @@ export class Widget {
     } catch (err) {
       console.warn("[z2d] session failed to load", err);
       this.swap((v) => {
-        v.innerHTML = `<div class="stack"><h2 class="title">Couldn't start</h2><p class="body">Something went wrong on our side. Please try again later.</p><div class="row"><button class="btn btn-primary" type="button" data-act="x" data-autofocus>Close</button></div></div>`;
+        v.innerHTML = `<div class="stack"><h2 class="title">Couldn't start</h2><p class="body">Something went wrong on our side. Please try again later.</p><div class="row actions"><button class="btn btn-primary" type="button" data-act="x" data-autofocus>Close</button></div></div>`;
         this.on(v, { x: () => this.hide() });
       });
     }

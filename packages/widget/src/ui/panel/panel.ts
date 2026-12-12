@@ -116,6 +116,11 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
 
   const renderPhase = (p: SessionPhase, detail?: { message?: string }) => {
     phase = p;
+    // Start the clock when the session really runs (clicks mode can go straight to a task).
+    if (!startedAt && (p === "interview" || p === "task" || p === "rating")) {
+      startedAt = Date.now();
+      timer.textContent = clock(0);
+    }
     morph(() => (panel.dataset.phase = p));
     switch (p) {
       case "requesting-mic":
@@ -128,7 +133,7 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
         caption.textContent = "I can't hear you";
         setStage(`
           <p class="body center">Microphone access is blocked. Allow it from the icon in your address bar, then try again.</p>
-          <div class="row"><button class="btn btn-ghost" type="button" data-act="close">Close</button><button class="btn btn-primary" type="button" data-act="retry" data-autofocus>${icons.mic} Try again</button></div>`);
+          <div class="row actions"><button class="btn btn-ghost" type="button" data-act="close">Close</button><button class="btn btn-primary" type="button" data-act="retry" data-autofocus>${icons.mic} Try again</button></div>`);
         host.announce("Microphone access is blocked.");
         break;
       case "connecting":
@@ -137,14 +142,13 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
         setStage("", false);
         break;
       case "interview":
-        if (!startedAt) startedAt = Date.now();
         orb.setMood("speaking");
         setStage("", false);
         break;
       case "task": {
         orb.setMood("idle");
         caption.dataset.who = "agent";
-        caption.textContent = "Your turn. I'll stay quiet while you try.";
+        caption.textContent = host.config.mode === "clicks" ? "Your turn. Press Complete when you're done, or I'm stuck." : "Your turn. I'll stay quiet while you try.";
         const t = task;
         if (!t) break;
         const dots = Array.from({ length: t.total }, (_, i) => `<i ${i <= t.index ? "data-on" : ""}></i>`).join("");
@@ -153,7 +157,7 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
             <div class="row between"><span class="eyebrow">Task ${t.index + 1} of ${t.total}</span><span class="dots" aria-hidden="true">${dots}</span></div>
             <p class="task-text" id="z2d-task">${esc(t.task.prompt)}</p>
           </div>
-          <div class="row">
+          <div class="row actions">
             <button class="btn btn-ghost" type="button" data-act="stuck">${icons.help} I'm stuck</button>
             <button class="btn btn-primary" type="button" data-act="complete" data-autofocus>${icons.check} Complete</button>
           </div>`);
@@ -185,7 +189,7 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
             <p class="body">${r ? "You've earned this. It's on its way." : "Your feedback goes straight to the team."}</p>
             ${r ? `<span class="reward">${icons.sparkle}${esc(r)}</span>` : ""}
           </div>
-          <div class="row"><button class="btn btn-primary" type="button" data-act="done" data-autofocus>Done</button></div>`);
+          <div class="row actions"><button class="btn btn-primary" type="button" data-act="done" data-autofocus>Done</button></div>`);
         sparkle();
         host.announce(`Thank you!${r ? ` ${r} is on its way.` : ""}`);
         break;
@@ -195,7 +199,7 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
         caption.textContent = "Something went wrong";
         setStage(`
           <p class="body center">${esc(detail?.message ?? "We lost the connection. Sorry about that.")}</p>
-          <div class="row"><button class="btn btn-soft btn-block" type="button" data-act="close" data-autofocus>Close</button></div>`);
+          <div class="row actions"><button class="btn btn-soft btn-block" type="button" data-act="close" data-autofocus>Close</button></div>`);
         host.announce("Something went wrong.");
         break;
       case "ended":

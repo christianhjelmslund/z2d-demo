@@ -25,7 +25,7 @@ export function mountProfile(host: UiHost, done: (profile: Record<string, string
           <p class="body">Optional. It helps us read the results.</p>
         </div>
         ${age}${role}
-        <div class="row">
+        <div class="row actions">
           <button class="btn btn-ghost" type="button" data-act="skip">Skip</button>
           <button class="btn btn-primary" type="button" data-act="next" data-autofocus>Continue <span class="arrow">${host.icons.arrow}</span></button>
         </div>

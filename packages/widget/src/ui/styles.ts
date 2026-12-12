@@ -25,6 +25,10 @@ p, h2, ul { margin: 0; padding: 0; }
 /* ---------- card ---------- */
 .card {
   position: relative;
+  display: flex; flex-direction: column;
+  /* never taller than the viewport: the view scrolls, the actions stay put */
+  max-height: calc(100vh - 2 * var(--z2d-w-inset));
+  max-height: calc(100dvh - 2 * var(--z2d-w-inset));
   width: var(--z2d-w-card-width);
   max-width: calc(100vw - 2 * var(--z2d-w-inset));
   border-radius: var(--z2d-w-radius-card);
@@ -44,7 +48,14 @@ p, h2, ul { margin: 0; padding: 0; }
   pointer-events: none;
 }
 .card:focus { outline: none; }
-.view { position: relative; padding: var(--z2d-space-5); }
+.view { position: relative; padding: var(--z2d-space-5); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.actions {
+  position: sticky; bottom: calc(-1 * var(--z2d-space-5)); z-index: 1;
+  margin: 0 calc(-1 * var(--z2d-space-5)) calc(-1 * var(--z2d-space-5));
+  padding: var(--z2d-space-3) var(--z2d-space-5) var(--z2d-space-5);
+  background: linear-gradient(transparent, var(--z2d-color-surface) var(--z2d-space-3));
+}
+.stack > .actions:not(:last-child) { margin-bottom: 0; padding-bottom: 0; bottom: 0; }
 .handle { display: none; }
 
 .title {
