@@ -97,7 +97,7 @@ function card(s: Session): string {
   const when = s.createdAt ? new Date(s.createdAt) : null;
   const time = when ? when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
   const day = when ? when.toLocaleDateString([], { month: "short", day: "numeric" }) : "";
-  const mode = s.mode === "clicks" ? "Clicks only" : "Voice + clicks";
+  const mode = s.mode === "clicks" ? "Interview" : "Interview + voice";
   const chips = Object.entries(s.profile ?? {})
     .filter(([, v]) => v)
     .map(([k, v]) => `<span class="chip"><span>${esc(k)}</span>${esc(v)}</span>`)
