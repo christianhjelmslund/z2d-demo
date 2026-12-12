@@ -2,6 +2,7 @@
 // bubble, theming, the invite and consent views. After consent it hands the
 // card to the lazy session chunk through a small UiHost interface.
 
+import { warn } from "./log";
 import type { WidgetConfig } from "./config";
 import { deriveTheme } from "./color";
 import { icons } from "./icons";
@@ -128,7 +129,7 @@ export class Widget {
   theme(color: string): void {
     const t = deriveTheme(color);
     if (!t) {
-      console.warn("[z2d] theme: not a CSS colour:", color);
+      warn("theme: not a CSS colour:", color);
       return;
     }
     const s = this.host.style;
@@ -153,15 +154,18 @@ export class Widget {
     this.swap((v) => {
       const orb = createOrb("sm");
       const thing = feature ? esc(feature) : "this page";
-      const about = voice ? `Chat with us about ${thing}` : `Try a few quick tasks on ${thing}`;
-      const get = reward ? ` and get <span class="em">${esc(reward)}</span>.` : ".";
+      // The reward leads when there is one: it's why people say yes.
+      const title = reward ? `Get <span class="em">${esc(reward)}</span>` : `Got ${minutes} minutes?`;
+      const desc = voice
+        ? reward ? `For a ${minutes}-minute chat about ${thing}.` : `Chat with us about ${thing}.`
+        : `${reward ? `For ${minutes} minutes of` : "Try a few"} quick tasks on ${thing}.`;
       v.innerHTML = `
         <div class="stack">
           <div class="invite-head">
             <span class="orb-slot"></span>
             <div class="invite-text">
-              <h2 class="title" id="z2d-title">Got ${minutes} minutes?</h2>
-              <p class="body" id="z2d-desc">${about}${get}</p>
+              <h2 class="title" id="z2d-title">${title}</h2>
+              <p class="body" id="z2d-desc">${desc}</p>
             </div>
             <button class="icon-btn" type="button" data-act="min" aria-label="Minimise">${icons.chevronDown}</button>
           </div>
@@ -194,7 +198,7 @@ export class Widget {
             <span class="orb-slot"></span>
             <div class="invite-text">
               <h2 class="title" id="z2d-title">Before we start</h2>
-              <p class="body">Help us improve ${thing}.</p>
+              <p class="body">Help us improve ${thing}.${this.config.reward ? ` You get <span class="em">${esc(this.config.reward)}</span> when you finish.` : ""}</p>
             </div>
           </div>
           <ul class="points">
@@ -251,7 +255,7 @@ export class Widget {
       if (this.view !== "session") return;
       this.session = chunk.mountSession(this.uiHost());
     } catch (err) {
-      console.warn("[z2d] session failed to load", err);
+      warn("session failed to load", err);
       this.swap((v) => {
         v.innerHTML = `<div class="stack"><h2 class="title">Couldn't start</h2><p class="body">Please try again later.</p><div class="row actions"><button class="btn btn-primary" type="button" data-act="x" data-autofocus>Close</button></div></div>`;
         this.on(v, { x: () => this.hide() });
@@ -282,7 +286,7 @@ export class Widget {
     try {
       this.session?.end();
     } catch (err) {
-      console.warn("[z2d]", err);
+      warn(err);
     }
     this.session = null;
     this.dock.hidden = false;
@@ -348,7 +352,7 @@ export class Widget {
           mo.observe(document.body, { childList: true });
         }
       } catch (err) {
-        console.warn("[z2d]", err);
+        warn(err);
       }
     };
     let observed: HTMLElement | null = null;
@@ -362,7 +366,7 @@ export class Widget {
     try {
       this.session?.end();
     } catch (err) {
-      console.warn("[z2d]", err);
+      warn(err);
     }
     this.session = null;
     if (this.minimized) {
@@ -402,7 +406,7 @@ export class Widget {
 
   /** Serialise show/hide/minimise so rapid calls never interleave animations. */
   private queue(fn: () => void | Promise<void>): void {
-    this.busy = this.busy.then(fn).catch((err) => console.warn("[z2d]", err));
+    this.busy = this.busy.then(fn).catch((err) => warn(err));
   }
 
   private announce(message: string): void {

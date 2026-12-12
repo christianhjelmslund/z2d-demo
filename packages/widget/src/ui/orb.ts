@@ -148,10 +148,9 @@ export const ORB_CSS = `
 @keyframes z2d-spin { to { rotate: 1turn; } }
 @keyframes z2d-blink { 0%, 93%, 100% { scale: 1 1; } 95.5% { scale: 1 0.1; } }
 @keyframes z2d-glance {
-  0%, 30%, 100% { translate: -50% -46%; }
-  36%, 50% { translate: calc(-50% + 0.06em) -46%; }
-  56%, 70% { translate: calc(-50% - 0.05em) calc(-46% + 0.02em); }
-  76% { translate: -50% -46%; }
+  0%, 30%, 76%, 100% { translate: -50% -46%; }
+  36%, 50% { translate: -35% -46%; }
+  56%, 70% { translate: -62% -41%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .orb-body, .orb-blob, .orb-face { animation: none; }

@@ -51,7 +51,7 @@ export function buildTokenCss(stylesheets: string[], exclude: string[] = [], acc
   const used = collect(stylesheets);
   const skip = collect(exclude);
   const picked = Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k) && !skip.has(k)));
-  return remToPx(toCss(":host", picked));
+  return remToPx(toCss(":host", picked)).replace(/\n\s*/g, "").replace(/: /g, ":");
 }
 
 declare const __Z2D_TOKEN_CSS_SESSION__: string;

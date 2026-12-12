@@ -14,6 +14,7 @@
 //
 // Everything runs in a shadow root; nothing here may throw into the host page.
 
+import { warn } from "./ui/log";
 import { readConfig, type WidgetConfig } from "./ui/config";
 import { Widget } from "./ui/widget";
 
@@ -44,12 +45,12 @@ function boot(config: WidgetConfig): void {
         return widget.hide();
       case "theme":
         if (typeof opts.color === "string") widget.theme(opts.color);
-        else console.warn('[z2d] theme needs { color: "<css colour>" }');
+        else warn('theme needs { color }');
         return;
       case "reset":
         return widget.reset();
       default:
-        console.warn("[z2d] unknown command:", cmd);
+        warn("unknown command:", cmd);
     }
   };
 
@@ -57,7 +58,7 @@ function boot(config: WidgetConfig): void {
     try {
       run(cmd, arg);
     } catch (err) {
-      console.warn("[z2d]", err);
+      warn(err);
     }
   };
   api.loaded = true;
@@ -71,7 +72,7 @@ function boot(config: WidgetConfig): void {
       widget = new Widget(config);
       for (const [c, a] of pending.splice(0)) api(c, a);
     } catch (err) {
-      console.warn("[z2d] failed to mount", err);
+      warn("failed to mount", err);
     }
   };
   if (document.body) mount();
@@ -81,5 +82,5 @@ function boot(config: WidgetConfig): void {
 try {
   if (!window.z2d?.loaded) boot(readConfig());
 } catch (err) {
-  console.warn("[z2d] failed to start", err);
+  warn("failed to start", err);
 }
