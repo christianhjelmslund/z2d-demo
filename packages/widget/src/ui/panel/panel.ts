@@ -114,6 +114,17 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
     }
   };
 
+  // Placeholder task card while the study loads; actions stay disabled until the task arrives.
+  const skeleton = `
+    <div class="task" aria-busy="true">
+      <span class="eyebrow">Getting your task…</span>
+      <i class="bone"></i><i class="bone bone-short"></i>
+    </div>
+    <div class="row actions">
+      <button class="btn btn-ghost" type="button" disabled>${icons.help} I'm stuck</button>
+      <button class="btn btn-primary" type="button" disabled>${icons.check} Complete</button>
+    </div>`;
+
   const renderPhase = (p: SessionPhase, detail?: { message?: string }) => {
     phase = p;
     // Start the clock when the session really runs (clicks mode can go straight to a task).
@@ -138,8 +149,14 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
         break;
       case "connecting":
         orb.setMood("thinking");
-        caption.textContent = "Connecting…";
-        setStage("", false);
+        if (host.config.mode === "clicks") {
+          // Clicks mode goes straight to a task: hold its place while the study loads.
+          caption.textContent = "One moment…";
+          setStage(skeleton, false);
+        } else {
+          caption.textContent = "Connecting…";
+          setStage("", false);
+        }
         break;
       case "interview":
         orb.setMood("speaking");
@@ -150,7 +167,10 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
         caption.dataset.who = "agent";
         caption.textContent = host.config.mode === "clicks" ? "Your turn. Press Complete when you're done, or I'm stuck." : "Your turn. I'll stay quiet while you try.";
         const t = task;
-        if (!t) break;
+        if (!t) {
+          setStage(skeleton, false);
+          break;
+        }
         const dots = Array.from({ length: t.total }, (_, i) => `<i ${i <= t.index ? "data-on" : ""}></i>`).join("");
         setStage(`
           <div class="task" role="group" aria-labelledby="z2d-task">
@@ -233,6 +253,7 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
       },
       onTask: (t, index, total) => {
         task = t ? { task: t, index, total } : null;
+        if (t && phase === "task" && !ended) renderPhase("task"); // task arrived after the phase
       },
     },
   );

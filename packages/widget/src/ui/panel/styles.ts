@@ -85,6 +85,16 @@ export const PANEL_CSS = `
   transition: color var(--z2d-duration-slower) var(--z2d-ease-standard);
 }
 .task-text { font-size: var(--z2d-text-base); line-height: var(--z2d-leading-base); font-weight: var(--z2d-weight-semibold); color: var(--z2d-color-text); }
+.bone {
+  display: block; height: var(--z2d-space-4); border-radius: var(--z2d-radius-full);
+  background-color: color-mix(in oklab, var(--z2d-accent) 14%, transparent);
+  animation: z2d-pulse 1.2s var(--z2d-ease-in-out) infinite;
+}
+.bone-short { width: 60%; }
+@keyframes z2d-pulse { 50% { opacity: 0.45; } }
+.btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.btn:disabled:active { scale: none; }
+@media (prefers-reduced-motion: reduce) { .bone { animation: none; } }
 .dots { display: flex; gap: var(--z2d-space-1); }
 .dots i { width: var(--z2d-space-4); height: var(--z2d-space-1); border-radius: var(--z2d-radius-full); background: var(--z2d-color-border-strong); transition: background-color var(--z2d-duration-slow) var(--z2d-ease-standard); }
 .dots i[data-on] { background-color: var(--z2d-accent); }
