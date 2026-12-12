@@ -17,7 +17,7 @@ run_worker_first = ["/v1/*", "/health"]
 #   npx wrangler kv namespace create Z2D
 [[kv_namespaces]]
 binding = "Z2D"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "b31a6799ca77458199a6df52f796bc7c"
 
 # Finalise sessions whose tab closed (last checkpoint older than 10 min).
 [triggers]
