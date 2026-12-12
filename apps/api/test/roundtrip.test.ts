@@ -262,6 +262,20 @@ describe("validation and voice", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
   });
 
+  it("opts into Private Network Access for the public site", async () => {
+    const res = await makeApp().request("/v1/projects/demo/study", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://peareasy.github.io",
+        "access-control-request-method": "GET",
+        "access-control-request-private-network": "true",
+      },
+    });
+    expect(res.status).toBeLessThan(300);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(res.headers.get("access-control-allow-private-network")).toBe("true");
+  });
+
   it("returns 501 for /v1/voice/token without a key", async () => {
     const res = await makeApp().request("/v1/voice/token", json({}));
     expect(res.status).toBe(501);

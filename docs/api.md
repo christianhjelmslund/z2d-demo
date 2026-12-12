@@ -15,8 +15,11 @@ widget ──POST /v1/sessions/:id/result────▶ api ── writes sessi
 dashboard ──GET /v1/projects/:pid/sessions, GET /v1/sessions/:id
 ```
 
-Run it: `pnpm api` (port **3003**, override with `PORT`). CORS is open (`*`) for
-local dev. Data lives in `apps/api/data/` (override with `Z2D_DATA_DIR`),
+Run it: `pnpm api` (port **3003**, override with `PORT`). CORS is open (`*`): local
+dev origins and the public site https://peareasy.github.io both work. That
+page is public HTTPS calling `localhost`, so Chrome's Private Network Access
+sends `Access-Control-Request-Private-Network: true` in the preflight; the API
+answers `Access-Control-Allow-Private-Network: true`. Data lives in `apps/api/data/` (override with `Z2D_DATA_DIR`),
 gitignored and created on start.
 
 All bodies are JSON unless noted. Errors are `{ "error": "<human readable>" }`

@@ -37,6 +37,15 @@ export function createApp(deps: AppDeps) {
   const log = deps.log ?? console.log;
   const app = new Hono();
 
+  // Private Network Access: lets a public HTTPS page (e.g. https://peareasy.github.io)
+  // call this API on localhost. Chrome asks in the preflight; we opt in.
+  app.use("*", async (c, next) => {
+    await next();
+    if (c.req.method === "OPTIONS" && c.req.header("access-control-request-private-network") === "true") {
+      c.res.headers.set("Access-Control-Allow-Private-Network", "true");
+    }
+  });
+  // "*" covers local dev origins and https://peareasy.github.io; no cookies are used.
   app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["content-type"] }));
 
   app.onError((err, c) => {
