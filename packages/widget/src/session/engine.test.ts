@@ -212,4 +212,18 @@ describe("session engine with the mock provider", () => {
     await s.until("task");
     s.session.end();
   });
+
+  it("uses the study from the API, and the widget's tasks when that fails", async () => {
+    const ok = setup({ loadStudy: async () => ({ studyId: "s1", tasks: [{ id: "api-task", prompt: "From the API." }] }) });
+    await ok.start();
+    await ok.until("task");
+    expect(ok.tasks).toEqual(["api-task"]);
+    ok.session.end();
+
+    const down = setup({ loadStudy: async () => Promise.reject(new Error("HTTP 404")) });
+    await down.start();
+    await down.until("task");
+    expect(down.tasks).toEqual(["t1"]);
+    down.session.end();
+  });
 });

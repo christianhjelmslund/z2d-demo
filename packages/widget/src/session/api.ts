@@ -31,6 +31,22 @@ export async function startRemoteSession(
   return (await res.json()) as StartedSession;
 }
 
+export interface Study {
+  studyId?: string;
+  reward?: string;
+  feature?: string;
+  tasks: { id: string; prompt: string }[];
+}
+
+/** The project's live study. Rejects on any failure; the caller falls back. */
+export async function loadStudy(apiUrl: string, projectId: string): Promise<Study> {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/projects/${encodeURIComponent(projectId)}/study`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const study = (await res.json()) as Study;
+  if (!Array.isArray(study?.tasks)) throw new Error("no tasks in study");
+  return study;
+}
+
 export async function uploadResult(apiUrl: string, result: SessionResult, audio: Blob | null): Promise<void> {
   const base = `${apiUrl.replace(/\/$/, "")}/v1/sessions/${encodeURIComponent(result.sessionId)}`;
   await fetch(`${base}/result`, {

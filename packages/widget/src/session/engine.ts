@@ -44,7 +44,9 @@ export interface EngineDeps {
   releaseMic(stream: MediaStream): void;
   meter?(stream: MediaStream): LevelMeter;
   /** Starts the remote session (token). Omit to run without a backend. */
-  startRemote?(): Promise<StartedSession>;
+  startRemote?(config: SessionConfig): Promise<StartedSession>;
+  /** The project's current study from the API; on failure the UI's config is used. */
+  loadStudy?(): Promise<Partial<Pick<SessionConfig, "studyId" | "tasks" | "reward">> | null>;
   interactions?(opts: InteractionOptions): InteractionLog;
   recorder?(stream: MediaStream): VoiceRecorder;
   /** Called once at the end with what was collected. */
@@ -56,9 +58,10 @@ export interface EngineDeps {
 
 const WIDGET_ROOT = "#z2d-root";
 
-export function createEngine(config: SessionConfig, events: SessionEvents, deps: EngineDeps): Session {
+export function createEngine(initialConfig: SessionConfig, events: SessionEvents, deps: EngineDeps): Session {
+  let config = initialConfig;
   const timing: Timing = { ...DEFAULT_TIMING, ...deps.timing };
-  const tasks = config.tasks;
+  let tasks = config.tasks;
 
   let phase: SessionPhase = "idle";
   let ended = false;
@@ -183,8 +186,19 @@ export function createEngine(config: SessionConfig, events: SessionEvents, deps:
     startedAt = Date.now();
     try {
       // No backend reachable: keep going offline (mock voice, result only logged).
+      const study = deps.loadStudy
+        ? await deps.loadStudy().catch((err) => {
+            console.warn("[z2d] study config unavailable, using the widget's:", err?.message ?? err);
+            return null;
+          })
+        : null;
+      if (ended) return;
+      if (study?.tasks?.length) {
+        config = { ...config, ...study, tasks: study.tasks };
+        tasks = config.tasks;
+      }
       const remote = deps.startRemote
-        ? await deps.startRemote().catch((err) => {
+        ? await deps.startRemote(config).catch((err) => {
             console.warn("[z2d] API unreachable, running offline:", err?.message ?? err);
             return null;
           })

@@ -8,7 +8,7 @@
 // provider "mock", and when it is unreachable we run offline on the mock too.
 
 import type { CreateSession, SessionConfig } from "./contract";
-import { startRemoteSession, uploadResult } from "./api";
+import { loadStudy, startRemoteSession, uploadResult } from "./api";
 import { createEngine, type EngineDeps } from "./engine";
 import { startInteractionLog } from "./interactions";
 import { acquireMic, createLevelMeter, releaseStream } from "./mic";
@@ -55,7 +55,8 @@ export const createSession: CreateSession = (config: SessionConfig, events) => {
     meter: createLevelMeter,
     recorder: startVoiceRecorder,
     interactions: startInteractionLog,
-    startRemote: () =>
+    loadStudy: () => loadStudy(opts.apiUrl, config.projectId),
+    startRemote: (config) =>
       startRemoteSession(opts.apiUrl, {
         projectId: config.projectId,
         studyId: config.studyId,
