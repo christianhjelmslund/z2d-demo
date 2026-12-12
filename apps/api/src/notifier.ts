@@ -2,7 +2,7 @@
 // it writes data/outbox/<sessionId>.json and logs. WebhookNotifier POSTs the
 // same payload when Z2D_WEBHOOK_URL is set.
 
-import type { Notification } from "./types.js";
+import type { Notification, Result } from "./types.js";
 import type { SessionStore } from "./store.js";
 
 export interface Notifier {
@@ -41,7 +41,59 @@ export class WebhookNotifier implements Notifier {
   }
 }
 
-/** Runs every notifier; one failing does not stop the others. */
+/** One line for humans (Slack shows `text`). */
+export function summaryLine(feature: string | undefined, r: Result, resultsUrl: string): string {
+  const done = r.tasks.filter((t) => t.outcome === "completed").length;
+  const ease = r.ease.mean === null ? "" : `, ease ${r.ease.mean}/7`;
+  const tasks = r.tasks.length ? `${done} of ${r.tasks.length} task${r.tasks.length === 1 ? "" : "s"} completed${ease}` : "no tasks attempted";
+  return `Bolo: new session on ${feature || r.projectId}: ${tasks}. ${resultsUrl}`;
+}
+
+/**
+ * POSTs { text, sessionId, projectId, result } to the project's notifyUrl
+ * (study.json). Never throws: the outcome lands in n.delivery, which the
+ * outbox entry written after it records.
+ */
+export class ProjectNotifier implements Notifier {
+  readonly name = "project-webhook";
+  constructor(
+    private store: SessionStore,
+    /** origin serving results.html, e.g. https://z2d.x.workers.dev */
+    private publicOrigin: string,
+    private fetchImpl: typeof fetch = fetch,
+    private timeoutMs = 5000,
+  ) {}
+
+  async notify(n: Notification): Promise<void> {
+    const study = await this.store.getProjectStudy(n.projectId).catch(() => null);
+    if (!study?.notifyUrl) return;
+    const url = study.notifyUrl;
+    const host = safeHost(url);
+    const resultsUrl = `${this.publicOrigin.replace(/\/$/, "")}/results.html?project=${encodeURIComponent(n.projectId)}`;
+    const body = { text: summaryLine(study.feature, n.result, resultsUrl), sessionId: n.sessionId, projectId: n.projectId, result: n.result };
+    try {
+      const res = await this.fetchImpl(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "user-agent": "bolo-notify/0" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      n.delivery = { host, ok: res.ok, status: res.status, at: Date.now() };
+    } catch (e) {
+      n.delivery = { host, ok: false, error: (e as Error).message, at: Date.now() };
+    }
+  }
+}
+
+function safeHost(u: string): string {
+  try {
+    return new URL(u).host;
+  } catch {
+    return "invalid";
+  }
+}
+
+/** Runs notifiers in order (so the outbox, listed last, records earlier deliveries); one failing does not stop the others. */
 export class MultiNotifier implements Notifier {
   readonly name: string;
   constructor(readonly notifiers: Notifier[]) {
@@ -49,8 +101,14 @@ export class MultiNotifier implements Notifier {
   }
 
   async notify(n: Notification): Promise<void> {
-    const results = await Promise.allSettled(this.notifiers.map((x) => x.notify(n)));
-    const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-    if (failed.length) throw new Error(failed.map((f) => String(f.reason?.message ?? f.reason)).join("; "));
+    const errors: string[] = [];
+    for (const x of this.notifiers) {
+      try {
+        await x.notify(n);
+      } catch (e) {
+        errors.push((e as Error).message);
+      }
+    }
+    if (errors.length) throw new Error(errors.join("; "));
   }
 }

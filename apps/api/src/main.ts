@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp, sweepAbandoned } from "./app.js";
-import { MultiNotifier, OutboxNotifier, WebhookNotifier, type Notifier } from "./notifier.js";
+import { MultiNotifier, OutboxNotifier, ProjectNotifier, WebhookNotifier, type Notifier } from "./notifier.js";
 import { InProcessQueue, Processor } from "./processor.js";
 import { FsStore } from "./store-fs.js";
 import { MockSummarizer, type Summarizer } from "./summarizer.js";
@@ -22,8 +22,10 @@ await store.init();
 // Mock only until the local-vs-cloud model decision is made.
 const summarizer: Summarizer = new MockSummarizer();
 
-const notifiers: Notifier[] = [new OutboxNotifier(store)];
+// Order matters: the outbox (last) records the project webhook's delivery outcome.
+const notifiers: Notifier[] = [new ProjectNotifier(store, env.Z2D_PUBLIC_URL || "http://localhost:3002")];
 if (env.Z2D_WEBHOOK_URL) notifiers.push(new WebhookNotifier(env.Z2D_WEBHOOK_URL));
+notifiers.push(new OutboxNotifier(store));
 const notifier = new MultiNotifier(notifiers);
 
 const voice: VoiceMinter | null = env.OPENAI_API_KEY

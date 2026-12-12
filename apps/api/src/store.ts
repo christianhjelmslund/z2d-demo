@@ -16,6 +16,8 @@ export interface ProjectStudy {
   mode?: "voice" | "clicks";
   ask?: string[];
   color?: string;
+  /** https URL the result is POSTed to (e.g. a Slack incoming webhook). Never served back. */
+  notifyUrl?: string;
   createdAt?: number;
   tasks: StudyTask[];
 }

@@ -153,8 +153,19 @@ export interface Result {
   themes: string[];
 }
 
+export interface Delivery {
+  /** host only: webhook URLs are secrets */
+  host: string;
+  ok: boolean;
+  status?: number;
+  error?: string;
+  at: number;
+}
+
 export interface Notification {
   event: "session.processed";
+  /** outcome of the POST to the project's notifyUrl, if it has one */
+  delivery?: Delivery;
   sentAt: number;
   sessionId: string;
   projectId: string;

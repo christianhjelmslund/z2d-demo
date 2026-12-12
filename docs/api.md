@@ -59,6 +59,7 @@ capped at 160 characters.
   "ask": ["age", "role"],               // optional, ≤10 short field names
   "reward": "€20 credit",               // optional
   "color": "#5b5bd6",                   // optional hex
+  "notifyUrl": "https://hooks.slack.com/services/…",  // optional, https only: gets each result
   "tasks": [ { "prompt": "Find last month's report" } ]   // 1..10, ≤300 chars each
 }
 ```
@@ -66,6 +67,26 @@ capped at 160 characters.
 Response `201` `{ "projectId": "p_1a2b3c4d5e", "studyId": "st_m4k2x9" }`.
 Stored as `data/projects/<projectId>/study.json` with task ids `t1`, `t2`, …,
 served by `GET /v1/projects/:projectId/study`. `400` with `{ error }` on bad input.
+That GET never returns `notifyUrl` (webhook URLs are secrets); it returns
+`"notify": true|false` instead.
+
+**Result delivery.** If the project has a `notifyUrl`, then after each session
+is processed the API POSTs this JSON to it (5 s timeout):
+
+```jsonc
+{
+  "text": "Bolo: new session on Reports: 1 of 1 task completed, ease 6/7. https://<origin>/results.html?project=p_1a2b3c4d5e",
+  "sessionId": "s_…", "projectId": "p_1a2b3c4d5e", "result": Result
+}
+```
+
+A Slack incoming webhook takes this payload as-is, since it reads `text`. A
+failed delivery never fails processing. Its outcome goes into the outbox
+entry as `"delivery": { "host", "ok", "status"?, "error"?, "at" }`; only the
+host is recorded, not the URL. The results link's `<origin>` is
+`Z2D_PUBLIC_URL`. When that is unset, it is the request's origin on the
+Worker and `http://localhost:3002` on Node. On the Worker, delivery runs
+inside `ctx.waitUntil` along with processing.
 
 ### `POST /v1/sessions` — start a session
 
@@ -184,6 +205,18 @@ so an upload after a server restart is not lost.
 Response `200` `{ "meta": Meta, "result": Result | null }` (`result` is null
 until processed). `404` if unknown.
 
+### `GET /v1/sessions/:id/raw`
+
+The raw data as stored, for the company:
+
+```jsonc
+{ "meta": Meta, "tasks": TaskResult[], "interactions": Interaction[], "transcript": TranscriptEntry[], "signals": Signal[] }
+```
+
+`404` for an unknown session, or when there is no raw data: either nothing
+has been uploaded yet, or it was deleted with
+`Z2D_DELETE_RAW_AFTER_PROCESSING=1`. Works on Node and on the Worker.
+
 ### `GET /v1/sessions/:id/audio`
 
 Streams the recording. `404` if none, or after processing when
@@ -299,10 +332,12 @@ apps/api/data/                      # Z2D_DATA_DIR; gitignored
 }
 ```
 
-Notification payload (outbox file and webhook body):
+Notification payload (outbox file and `Z2D_WEBHOOK_URL` body; the project's
+`notifyUrl` gets the Slack-style body described under `POST /v1/projects`):
 
 ```jsonc
-{ "event": "session.processed", "sentAt": 1765540200000, "sessionId": "...", "projectId": "acme", "studyId": "export-v2", "result": Result }
+{ "event": "session.processed", "sentAt": 1765540200000, "sessionId": "...", "projectId": "acme", "studyId": "export-v2", "result": Result,
+  "delivery": { "host": "hooks.slack.com", "ok": true, "status": 200, "at": 1765540200100 } /* only if the project has a notifyUrl */ }
 ```
 
 ## What is mocked

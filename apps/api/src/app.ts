@@ -164,6 +164,20 @@ export function createApp(deps: AppDeps) {
     return c.json({ meta, result: await store.readJson(id, "result.json") });
   });
 
+  // Raw data as stored, for the company. 404 once purged (Z2D_DELETE_RAW_AFTER_PROCESSING=1).
+  app.get("/v1/sessions/:id/raw", async (c) => {
+    const id = requireId(c.req.param("id"), "session id");
+    const meta = await store.getMeta(id);
+    if (!meta) throw new HttpError(404, `Unknown session ${id}.`);
+    const [tasks, interactions, transcript, signals] = await Promise.all(
+      ["tasks.json", "interactions.json", "transcript.json", "signals.json"].map((f) => store.readJson<unknown[]>(id, f)),
+    );
+    if (!tasks && !interactions && !transcript && !signals) {
+      throw new HttpError(404, `No raw data for session ${id} (not uploaded yet, or deleted after processing).`);
+    }
+    return c.json({ meta, tasks: tasks ?? [], interactions: interactions ?? [], transcript: transcript ?? [], signals: signals ?? [] });
+  });
+
   app.get("/v1/sessions/:id/audio", async (c) => {
     const id = requireId(c.req.param("id"), "session id");
     const audio = await store.openAudio(id);
@@ -180,6 +194,8 @@ export function createApp(deps: AppDeps) {
     if (!Array.isArray(ask) || ask.length > 10 || ask.some((a) => typeof a !== "string" || !/^[a-z][a-z0-9_-]{0,30}$/i.test(a))) {
       throw new HttpError(400, "ask must be a list of up to 10 short field names, e.g. [\"age\", \"role\"].");
     }
+    const notifyUrl = str(body.notifyUrl, "notifyUrl", 500);
+    if (notifyUrl && !/^https:\/\/[^\s/]+/i.test(notifyUrl)) throw new HttpError(400, "notifyUrl must be an https:// URL.");
     const color = str(body.color, "color", 32);
     if (color && !/^#[0-9a-f]{3,8}$/i.test(color)) throw new HttpError(400, "color must be a hex colour like #5b5bd6.");
     if (!Array.isArray(body.tasks) || body.tasks.length < 1 || body.tasks.length > 10) {
@@ -198,6 +214,7 @@ export function createApp(deps: AppDeps) {
       ask: ask as string[],
       reward: str(body.reward, "reward", 60),
       color,
+      notifyUrl,
       createdAt: Date.now(),
       tasks,
     });
@@ -209,7 +226,8 @@ export function createApp(deps: AppDeps) {
     const projectId = requireId(c.req.param("projectId"), "projectId");
     const study = await store.getProjectStudy(projectId);
     if (!study) throw new HttpError(404, `No study configured for project ${projectId}.`);
-    return c.json(study);
+    const { notifyUrl, ...pub } = study;
+    return c.json({ ...pub, notify: !!notifyUrl });
   });
 
   app.get("/v1/projects/:projectId/sessions", async (c) => {

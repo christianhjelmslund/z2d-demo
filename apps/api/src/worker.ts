@@ -4,7 +4,7 @@
 // (wrangler.toml) finalises abandoned sessions. Deploy: docs/api.md.
 
 import { createApp, sweepAbandoned } from "./app.js";
-import { MultiNotifier, OutboxNotifier, WebhookNotifier, type Notifier } from "./notifier.js";
+import { MultiNotifier, OutboxNotifier, ProjectNotifier, WebhookNotifier, type Notifier } from "./notifier.js";
 import { Processor, type ProcessingQueue } from "./processor.js";
 import { KvStore, type KVLike } from "./store-kv.js";
 import { MockSummarizer } from "./summarizer.js";
@@ -20,6 +20,8 @@ export interface Env {
   Z2D_WEBHOOK_URL?: string;
   Z2D_DELETE_RAW_AFTER_PROCESSING?: string;
   Z2D_ABANDON_AFTER_MS?: string;
+  /** origin for results links in notifications; default: the request's origin */
+  Z2D_PUBLIC_URL?: string;
 }
 
 interface Ctx {
@@ -28,10 +30,12 @@ interface Ctx {
 
 let seeded = false;
 
-function wire(env: Env, ctx: Ctx) {
+function wire(env: Env, ctx: Ctx, origin: string) {
   const store = new KvStore(env.Z2D);
-  const notifiers: Notifier[] = [new OutboxNotifier(store)];
+  // Order matters: the outbox (last) records the project webhook's delivery outcome.
+  const notifiers: Notifier[] = [new ProjectNotifier(store, env.Z2D_PUBLIC_URL || origin)];
   if (env.Z2D_WEBHOOK_URL) notifiers.push(new WebhookNotifier(env.Z2D_WEBHOOK_URL));
+  notifiers.push(new OutboxNotifier(store));
   const deleteRaw = env.Z2D_DELETE_RAW_AFTER_PROCESSING === "1";
   const summarizer = new MockSummarizer();
   const processor = new Processor(store, summarizer, new MultiNotifier(notifiers), console.log, { deleteRaw });
@@ -52,9 +56,10 @@ function wire(env: Env, ctx: Ctx) {
 
 export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const path = new URL(req.url).pathname;
+    const url = new URL(req.url);
+    const path = url.pathname;
     if (env.ASSETS && !path.startsWith("/v1/") && path !== "/health") return env.ASSETS.fetch(req);
-    const w = wire(env, ctx);
+    const w = wire(env, ctx, url.origin);
     if (!seeded) {
       await w.store.init(); // seeds projects/demo/study.json once per isolate
       seeded = true;
@@ -70,7 +75,7 @@ export default {
   },
 
   async scheduled(_event: unknown, env: Env, ctx: Ctx): Promise<void> {
-    const w = wire(env, ctx);
+    const w = wire(env, ctx, env.Z2D_PUBLIC_URL || "");
     await sweepAbandoned(w.store, w.queue, Number(env.Z2D_ABANDON_AFTER_MS ?? 10 * 60_000));
     await w.queue.idle();
   },

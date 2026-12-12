@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp, sweepAbandoned } from "../src/app.js";
-import { MultiNotifier, OutboxNotifier } from "../src/notifier.js";
+import { MultiNotifier, OutboxNotifier, ProjectNotifier } from "../src/notifier.js";
 import { InProcessQueue, Processor } from "../src/processor.js";
 import { SessionStore } from "../src/store.js";
 import { FsStore } from "../src/store-fs.js";
@@ -357,5 +357,67 @@ describe("KV store (Cloudflare Worker)", () => {
       `sessions/${sessionId}/meta.json`,
       `sessions/${sessionId}/result.json`,
     ]);
+  });
+});
+
+describe("company delivery", () => {
+  it("serves the raw files for a session", async () => {
+    const app = makeApp();
+    const { sessionId } = (await (await app.request("/v1/sessions", json(study))).json()) as { sessionId: string };
+    expect((await app.request(`/v1/sessions/${sessionId}/raw`)).status).toBe(404); // nothing uploaded yet
+    await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
+    await queue.idle();
+    const raw = (await (await app.request(`/v1/sessions/${sessionId}/raw`)).json()) as Record<string, unknown[]> & { meta: { sessionId: string } };
+    expect(raw.meta.sessionId).toBe(sessionId);
+    expect(raw.transcript).toHaveLength(5);
+    expect(raw.interactions).toHaveLength(6);
+    expect(raw.signals).toHaveLength(1);
+    expect(raw.tasks).toHaveLength(3);
+    expect((await app.request("/v1/sessions/nope/raw")).status).toBe(404);
+  });
+
+  it("POSTs a Slack-style message to the project's notifyUrl and records the outcome in the outbox", async () => {
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const fakeFetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response("ok", { status: 200 });
+    }) as unknown as typeof fetch;
+    const log = (m: string) => logs.push(m);
+    const processor = new Processor(
+      store,
+      new MockSummarizer(),
+      new MultiNotifier([new ProjectNotifier(store, "https://bolo.example", fakeFetch), new OutboxNotifier(store, log)]),
+      log,
+    );
+    queue = new InProcessQueue((id) => processor.process(id).then(() => undefined));
+    const app = makeApp();
+
+    expect((await app.request("/v1/projects", json({ feature: "Reports", tasks: [{ prompt: "a" }], notifyUrl: "http://insecure" }))).status).toBe(400);
+    const { projectId } = (await (
+      await app.request("/v1/projects", json({ feature: "Reports", tasks: [{ prompt: "Export it" }], notifyUrl: "https://hooks.slack.test/T/B/secret" }))
+    ).json()) as { projectId: string };
+    const pub = (await (await app.request(`/v1/projects/${projectId}/study`)).json()) as Record<string, unknown>;
+    expect(pub.notifyUrl).toBeUndefined(); // secret never served back
+    expect(pub.notify).toBe(true);
+
+    const { sessionId } = (await (await app.request("/v1/sessions", json({ projectId, tasks: [{ id: "t1", prompt: "Export it" }] }))).json()) as {
+      sessionId: string;
+    };
+    const u = upload(sessionId);
+    await app.request(
+      `/v1/sessions/${sessionId}/result`,
+      json({ ...u, projectId, studyId: undefined, tasks: [{ taskId: "t1", outcome: "completed", ease: 6, startedAt: 0, endedAt: 9000, nudges: 0 }] }),
+    );
+    await queue.idle();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://hooks.slack.test/T/B/secret");
+    expect(calls[0].body.text).toBe(
+      `Bolo: new session on Reports: 1 of 1 task completed, ease 6/7. https://bolo.example/results.html?project=${projectId}`,
+    );
+    expect(calls[0].body).toMatchObject({ sessionId, projectId });
+    const outbox = JSON.parse(await readFile(join(dataDir, "outbox", `${sessionId}.json`), "utf8"));
+    expect(outbox.delivery).toMatchObject({ host: "hooks.slack.test", ok: true, status: 200 });
+    expect(JSON.stringify(outbox)).not.toContain("secret");
   });
 });
