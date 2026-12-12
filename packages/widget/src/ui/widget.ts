@@ -95,7 +95,8 @@ export class Widget {
     if (config.color) this.theme(config.color);
     this.attach();
 
-    if (config.delay !== null && !isSnoozed(config.projectId)) {
+    if (config.demo) this.queue(() => this.toLauncher());
+    if (config.delay !== null && !this.snoozed()) {
       this.autoTimer = window.setTimeout(() => this.show(), config.delay);
     }
   }
@@ -104,7 +105,7 @@ export class Widget {
 
   show(opts: { force?: boolean } = {}): void {
     clearTimeout(this.autoTimer);
-    if (!opts.force && isSnoozed(this.config.projectId)) return;
+    if (!opts.force && this.snoozed()) return;
     if (this.view !== "hidden") {
       if (this.minimized) this.expand();
       return;
@@ -234,8 +235,43 @@ export class Widget {
   }
 
   private notNow(): void {
-    snooze(this.config.projectId, this.config.snoozeDays);
+    this.rest(this.config.snoozeDays);
+  }
+
+  private snoozed(): boolean {
+    return !this.config.demo && isSnoozed(this.config.projectId);
+  }
+
+  /** Done with the invite or session: snooze and close, or in demo mode fall back to the launcher. */
+  private rest(days: number): void {
+    if (this.config.demo) {
+      this.queue(() => this.toLauncher());
+      return;
+    }
+    snooze(this.config.projectId, days);
     this.hide();
+  }
+
+  /** Demo mode: end anything running and sit as the launcher bubble, ready to open a fresh invite. */
+  private async toLauncher(): Promise<void> {
+    try {
+      this.session?.end();
+    } catch (err) {
+      console.warn("[z2d]", err);
+    }
+    this.session = null;
+    this.dock.hidden = false;
+    await this.exitCard();
+    this.view = "invite";
+    this.renderInvite(false);
+    this.minimized = true;
+    this.bubble.setAttribute("aria-label", `Open invite${this.config.reward ? `: ${this.config.reward}` : ""}`);
+    this.setBubbleBadge(this.config.reward ? esc(this.config.reward) : "");
+    this.dock.dataset.min = "";
+    if (this.bubble.hidden) {
+      this.bubble.hidden = false;
+      this.pop(this.bubble);
+    }
   }
 
   // ------------------------------------------------------------------ minimise
@@ -332,9 +368,8 @@ export class Widget {
       bubbleOrb: this.bubbleOrb,
       setBubbleBadge: (h) => this.setBubbleBadge(h),
       finish: ({ completed }) => {
-        snooze(this.config.projectId, completed ? COMPLETED_SNOOZE_DAYS : this.config.snoozeDays);
         this.session = null;
-        this.hide();
+        this.rest(completed ? COMPLETED_SNOOZE_DAYS : this.config.snoozeDays);
       },
     };
   }

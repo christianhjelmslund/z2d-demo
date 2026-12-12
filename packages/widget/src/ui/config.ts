@@ -10,6 +10,7 @@
 //     data-delay="1500"              ms before the invite appears; "off" = only z2d("show")
 //     data-snooze-days="14"          how long "Not now" hides the invite
 //     data-engine="fake"             force the scripted demo session
+//     data-demo                      demo mode (or ?z2d-demo): launcher always visible, no snooze
 //   ></script>
 
 export interface WidgetConfig {
@@ -22,6 +23,8 @@ export interface WidgetConfig {
   delay: number | null;
   snoozeDays: number;
   engine: "auto" | "fake";
+  /** Launcher always visible; Not now / End / Done collapse to it; nothing is snoozed. */
+  demo: boolean;
   /** Base URL the lazy session chunk is loaded from. */
   base: string;
 }
@@ -59,6 +62,7 @@ export function readConfig(): WidgetConfig {
     delay: d.delay === "off" ? null : num(d.delay, 1500),
     snoozeDays: num(d.snoozeDays, 14),
     engine: d.engine === "fake" || urlEngine ? "fake" : "auto",
+    demo: d.demo !== undefined || /[?&]z2d-demo\b/.test(location.search),
     base,
   };
 }
