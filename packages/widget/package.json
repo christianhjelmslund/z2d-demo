@@ -7,11 +7,17 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p .",
-    "cdn": "vite build --watch & vite preview --port 5181 --strictPort"
+    "cdn": "vite build --watch & vite preview --port 5181 --strictPort",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.6.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@rrweb/record": "^2.4.0"
   }
 }
