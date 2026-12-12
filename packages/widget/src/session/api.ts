@@ -12,7 +12,7 @@ export interface StartedSession {
 
 export async function startRemoteSession(
   apiUrl: string,
-  body: { projectId: string; studyId?: string; tasks: { id: string; prompt: string }[]; reward?: string; pageUrl?: string },
+  body: { projectId: string; studyId?: string; tasks: { id: string; prompt: string }[]; reward?: string; pageUrl?: string; mode?: "voice" | "clicks"; profile?: Record<string, string> },
 ): Promise<StartedSession> {
   let res: Response;
   try {

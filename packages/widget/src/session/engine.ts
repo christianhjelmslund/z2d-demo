@@ -58,8 +58,23 @@ export interface EngineDeps {
 
 const WIDGET_ROOT = "#z2d-root";
 
+/** Options the widget may pass (optional in the contract): clicks mode has no voice at all. */
+type EngineConfig = SessionConfig & { mode?: "voice" | "clicks"; profile?: Record<string, string> };
+
+/** Stand-in for a voice agent in clicks mode: says nothing, hears nothing. */
+const SILENT: VoiceProvider = {
+  name: "none",
+  connect: async () => {},
+  setMode() {},
+  say() {},
+  addContext() {},
+  agentLevel: () => 0,
+  close() {},
+};
+
 export function createEngine(initialConfig: SessionConfig, events: SessionEvents, deps: EngineDeps): Session {
-  let config = initialConfig;
+  let config: EngineConfig = initialConfig;
+  const clicksOnly = config.mode === "clicks";
   const timing: Timing = { ...DEFAULT_TIMING, ...deps.timing };
   let tasks = config.tasks;
 
@@ -172,9 +187,9 @@ export function createEngine(initialConfig: SessionConfig, events: SessionEvents
     if (ended || (phase !== "idle" && phase !== "mic-denied")) return;
     if (deps.configError) return fail(deps.configError);
 
-    setPhase("requesting-mic");
+    if (!clicksOnly) setPhase("requesting-mic");
     try {
-      mic = await deps.acquireMic();
+      if (!clicksOnly) mic = await deps.acquireMic();
     } catch (err) {
       if (ended) return;
       setPhase("mic-denied", err instanceof MicDeniedError ? err.message : "Couldn't start the microphone.");
@@ -205,18 +220,26 @@ export function createEngine(initialConfig: SessionConfig, events: SessionEvents
         : null;
       if (ended) return;
       if (remote) sessionId = remote.sessionId;
-      provider = deps.provider(providerEvents, remote?.voice);
-      await provider.connect({ mic, briefing: prompts.briefing(config), token: remote?.voice });
+      if (clicksOnly) {
+        provider = SILENT;
+      } else {
+        provider = deps.provider(providerEvents, remote?.voice);
+        await provider.connect({ mic: mic!, briefing: prompts.briefing(config), token: remote?.voice });
+      }
     } catch (err) {
       return fail(err instanceof Error ? err.message : "Couldn't connect to the interviewer.");
     }
     if (ended) return;
 
-    meter = deps.meter?.(mic) ?? null;
-    recorder = deps.recorder?.(mic) ?? null;
     log = deps.interactions?.({ onSignal, ignoreSelector: WIDGET_ROOT }) ?? null;
-    levelsTimer = setInterval(emitLevels, timing.levelsIntervalMs);
     lastHeard = now();
+    if (clicksOnly) {
+      // No interviewer: straight into the tasks.
+      return tasks.length ? startTask(0) : wrapUp();
+    }
+    meter = deps.meter?.(mic!) ?? null;
+    recorder = deps.recorder?.(mic!) ?? null;
+    levelsTimer = setInterval(emitLevels, timing.levelsIntervalMs);
     beginSegment({ kind: "intro" }, prompts.intro(config));
   }
 
@@ -304,6 +327,9 @@ export function createEngine(initialConfig: SessionConfig, events: SessionEvents
     results.push({ taskId: task.id, outcome, ease: score, startedAt: taskStartedAt, endedAt: now(), nudges });
     provider!.addContext(`[context] Task "${task.prompt}" ended: ${outcome}, ease ${score}/7.`);
     safe(() => events.onTask(null, taskIx, tasks.length));
+    if (clicksOnly) {
+      return taskIx + 1 < tasks.length ? startTask(taskIx + 1) : wrapUp();
+    }
     beginSegment({ kind: "debrief", taskIx }, prompts.debrief(task, outcome, score, taskIx === tasks.length - 1));
   }
 
@@ -365,6 +391,8 @@ export function createEngine(initialConfig: SessionConfig, events: SessionEvents
       durationMs: now(),
       finished,
       pageUrl: typeof location !== "undefined" ? location.origin + location.pathname : "",
+      mode: clicksOnly ? "clicks" : "voice",
+      profile: config.profile,
       transcript: transcript.slice(),
       tasks: results.slice(),
       interactions: log?.entries() ?? [],

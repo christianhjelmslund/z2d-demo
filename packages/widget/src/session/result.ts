@@ -26,6 +26,9 @@ export interface SessionResult {
   /** true if the user went all the way to the goodbye. */
   finished: boolean;
   pageUrl: string;
+  mode: "voice" | "clicks";
+  /** Answers to the company's profile questions (data-ask), e.g. { age: "25-34" }. */
+  profile?: Record<string, string>;
   transcript: TranscriptEntry[];
   tasks: TaskResult[];
   interactions: Interaction[];

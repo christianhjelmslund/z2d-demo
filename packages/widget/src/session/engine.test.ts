@@ -226,4 +226,27 @@ describe("session engine with the mock provider", () => {
     expect(down.tasks).toEqual(["t1"]);
     down.session.end();
   });
+
+  it("clicks mode: no mic, no voice, straight to tasks, no audio in the upload", async () => {
+    const audio: (Blob | null)[] = [];
+    const provider = vi.fn();
+    const s = setup({ provider, recorder: () => ({ stop: async () => new Blob(["x"]) }), onResult: (r, a) => void (s.results.push(r), audio.push(a)) });
+    const engine = createEngine({ ...CONFIG, mode: "clicks", profile: { role: "PM" } } as typeof CONFIG, { onPhase: (p) => s.phases.push({ phase: p }), onLevels() {}, onTranscript() {}, onTask: (t) => s.tasks.push(t?.id ?? null) }, s.deps);
+    await engine.start();
+    expect(s.phase()).toBe("task");
+    engine.completeTask();
+    engine.rate(5);
+    expect(s.tasks.at(-1)).toBe("t2");
+    engine.stuck();
+    engine.rate(2);
+    expect(s.phase()).toBe("wrap-up");
+    await vi.advanceTimersByTimeAsync(1000);
+    engine.end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.deps.acquireMic).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
+    expect(s.phases.map((p) => p.phase)).not.toContain("requesting-mic");
+    expect(audio).toEqual([null]);
+    expect(s.results[0]).toMatchObject({ mode: "clicks", profile: { role: "PM" }, tasks: [{ outcome: "completed" }, { outcome: "stuck" }] });
+  });
 });

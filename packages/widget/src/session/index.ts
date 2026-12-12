@@ -63,6 +63,8 @@ export const createSession: CreateSession = (config: SessionConfig, events) => {
         tasks: config.tasks,
         reward: config.reward,
         pageUrl: location.origin + location.pathname,
+        mode: (config as { mode?: "voice" | "clicks" }).mode ?? "voice",
+        profile: (config as { profile?: Record<string, string> }).profile,
       }),
     onResult: (result: SessionResult, audio: Blob | null) =>
       result.sessionId.startsWith("local-")
