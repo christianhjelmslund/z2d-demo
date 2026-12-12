@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "cdn": "vite build --watch & vite preview --port 5181 --strictPort"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
