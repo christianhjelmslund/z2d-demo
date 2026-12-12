@@ -6,6 +6,7 @@
     "dev": "pnpm --filter @z2d/widget dev",
     "build": "pnpm --filter @z2d/widget build",
     "typecheck": "pnpm -r typecheck",
-    "cdn": "pnpm --filter @z2d/widget cdn"
+    "cdn": "pnpm --filter @z2d/widget cdn",
+    "proxy": "pnpm --filter @z2d/inject-proxy start"
   }
 }

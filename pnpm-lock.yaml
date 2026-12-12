@@ -10,6 +10,8 @@ importers:
 
   apps/demo: {}
 
+  apps/inject-proxy: {}
+
   packages/widget:
     devDependencies:
       '@types/node':

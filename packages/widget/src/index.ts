@@ -12,8 +12,8 @@ const STYLES = `
     position: fixed;
     right: 24px;
     bottom: 24px;
-    width: 16px;
-    height: 16px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     background: #7c5cff;
     box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.6);
@@ -23,7 +23,7 @@ const STYLES = `
   }
   @keyframes pulse {
     0%   { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.6); }
-    70%  { box-shadow: 0 0 0 14px rgba(124, 92, 255, 0); }
+    70%  { box-shadow: 0 0 0 20px rgba(124, 92, 255, 0); }
     100% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0); }
   }
 `;

@@ -21,8 +21,9 @@ docs/              plan, decisions
 Later: `apps/api` (session config, token minting for the voice provider,
 results), `apps/dashboard` (customer side). Not in the MVP.
 
-EasySBC is used as a real demo host by loading the built `z2d.js` into it
-locally. No z2d code lives in the EasySBC repos.
+Any existing site can be a demo host without changing its code: run
+`apps/inject-proxy` in front of it, and the proxy adds the snippet to every
+HTML page, exactly like a customer pasting the tag.
 
 ## Install snippet (target)
 
@@ -78,7 +79,7 @@ Low-friction rules:
 | # | Scope | Proves |
 |---|---|---|
 | **0** | Scaffold *(done)* | builds to one file |
-| **1** | Loader + invite card + consent + mic check, fake session (scripted, no AI) | UI feel, embedding on EasySBC, opt-in rate |
+| **1** | Loader + invite card + consent + mic check, fake session (scripted, no AI) | UI feel, embedding on a real site, opt-in rate |
 | 2 | Real voice agent (provider TBD) via short-lived token from a tiny API | talking works |
 | 3 | Task mode: Complete / I'm stuck, silence nudges | turn-taking solved via UI |
 | 4 | rrweb recording + success assertions (DOM or event) | verified outcomes |
