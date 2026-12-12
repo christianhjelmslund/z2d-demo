@@ -146,6 +146,26 @@ Streams the recording for the replay player. `404` if none.
 
 Response `200` `{ "sessions": Meta[] }`, newest first. Optional `?studyId=`.
 
+### `GET /v1/projects/:projectId/study` — study config for the widget
+
+What the widget shows and the agent asks: the shape of `SessionConfig` minus
+`projectId`. Read from `data/projects/<projectId>/study.json`; project `demo`
+is seeded on start if missing. `404` if the project has no study.
+
+```jsonc
+{
+  "studyId": "demo-reports",
+  "reward": "€20 credit",
+  "feature": "Reports",                 // optional
+  "tasks": [
+    { "id": "find-report", "prompt": "Find last month's sales report." },
+    { "id": "export-csv", "prompt": "Export that report as a CSV file.", "success": { "clicked": "Export" } }
+  ]
+}
+```
+
+Pass `studyId` and `tasks` (with `success`) straight into `POST /v1/sessions`.
+
 ### `GET /health`
 
 `{ "ok": true, "voice": "openai-realtime" | "mock", "summarizer": "mock" | "anthropic", "notifier": ["outbox", "webhook"?] }`.
@@ -168,6 +188,7 @@ Without a `success` check a *Complete* is reported as `completed` with
 
 ```
 apps/api/data/                      # Z2D_DATA_DIR; gitignored
+  projects/<projectId>/study.json   # study config (GET /v1/projects/:pid/study); demo seeded
   sessions/<sessionId>/
     meta.json          # Meta, below
     study.json         # tasks/reward as sent to POST /v1/sessions

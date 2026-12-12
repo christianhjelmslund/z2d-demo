@@ -209,6 +209,17 @@ describe("validation and voice", () => {
     expect(await bad.json()).toHaveProperty("error");
   });
 
+  it("serves the seeded demo study config", async () => {
+    const app = makeApp();
+    const res = await app.request("/v1/projects/demo/study");
+    expect(res.status).toBe(200);
+    const study = (await res.json()) as { studyId: string; reward: string; tasks: { id: string; prompt: string }[] };
+    expect(study.reward).toBe("€20 credit");
+    expect(study.tasks.length).toBeGreaterThan(0);
+    expect(study.tasks.every((t) => t.id && t.prompt)).toBe(true);
+    expect((await app.request("/v1/projects/unknown/study")).status).toBe(404);
+  });
+
   it("answers CORS preflight", async () => {
     const res = await makeApp().request("/v1/sessions", {
       method: "OPTIONS",

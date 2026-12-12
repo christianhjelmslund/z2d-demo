@@ -5,9 +5,28 @@
 
 import { mkdir, readFile, readdir, rename, writeFile, appendFile, stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import type { Meta } from "./types.js";
+import type { Meta, StudyTask } from "./types.js";
+
+export interface ProjectStudy {
+  studyId: string;
+  reward?: string;
+  feature?: string;
+  tasks: StudyTask[];
+}
+
+/** Seeded on start for project "demo" if missing. */
+export const DEMO_STUDY: ProjectStudy = {
+  studyId: "demo-reports",
+  reward: "€20 credit",
+  feature: "Reports",
+  tasks: [
+    { id: "find-report", prompt: "Find last month's sales report." },
+    { id: "export-csv", prompt: "Export that report as a CSV file.", success: { clicked: "Export" } },
+    { id: "share", prompt: "Share the report with a teammate." },
+  ],
+};
 
 export const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -25,6 +44,21 @@ export class SessionStore {
   async init(): Promise<void> {
     await mkdir(this.sessionsDir, { recursive: true });
     await mkdir(this.outboxDir, { recursive: true });
+    const demo = join(this.dataDir, "projects", "demo", "study.json");
+    if (!(await stat(demo).catch(() => null))) {
+      await mkdir(dirname(demo), { recursive: true });
+      await writeAtomic(demo, JSON.stringify(DEMO_STUDY, null, 2) + "\n");
+    }
+  }
+
+  /** data/projects/<projectId>/study.json, or null. */
+  async getProjectStudy(projectId: string): Promise<ProjectStudy | null> {
+    try {
+      return JSON.parse(await readFile(join(this.dataDir, "projects", this.checkId(projectId), "study.json"), "utf8"));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw e;
+    }
   }
 
   static newId(): string {

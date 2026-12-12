@@ -149,6 +149,13 @@ export function createApp(deps: AppDeps) {
     return new Response(stream, { headers: { "content-type": audio.type, "content-length": String(audio.size) } });
   });
 
+  app.get("/v1/projects/:projectId/study", async (c) => {
+    const projectId = requireId(c.req.param("projectId"), "projectId");
+    const study = await store.getProjectStudy(projectId);
+    if (!study) throw new HttpError(404, `No study configured for project ${projectId}.`);
+    return c.json(study);
+  });
+
   app.get("/v1/projects/:projectId/sessions", async (c) => {
     const projectId = requireId(c.req.param("projectId"), "projectId");
     const studyId = c.req.query("studyId");
