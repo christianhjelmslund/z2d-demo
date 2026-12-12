@@ -55,8 +55,6 @@ p, h2, ul { margin: 0; padding: 0; }
   padding: var(--z2d-space-3) var(--z2d-space-5) var(--z2d-space-5);
   background: linear-gradient(transparent, var(--z2d-color-surface) var(--z2d-space-3));
 }
-.stack > .actions:not(:last-child) { margin-bottom: 0; padding-bottom: 0; bottom: 0; }
-.handle { display: none; }
 
 .title {
   font-family: var(--z2d-font-display);
@@ -182,11 +180,6 @@ p, h2, ul { margin: 0; padding: 0; }
     transform-origin: 50% 100%;
   }
   .view { padding: var(--z2d-space-2) var(--z2d-space-5) calc(var(--z2d-space-5) + env(safe-area-inset-bottom, 0px)); }
-  .handle {
-    display: block; width: var(--z2d-w-handle); height: var(--z2d-space-1);
-    margin: var(--z2d-space-2) auto var(--z2d-space-1);
-    border-radius: var(--z2d-radius-full); background: var(--z2d-color-border-strong);
-  }
   .btn { height: calc(var(--z2d-w-control-h) + var(--z2d-space-1)); }
 }
 

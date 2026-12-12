@@ -165,11 +165,11 @@ export class Widget {
             </div>
             <button class="icon-btn" type="button" data-act="min" aria-label="Minimise">${icons.chevronDown}</button>
           </div>
+          <p class="meta">${voice ? `${icons.mic} Voice chat` : `${icons.pointer} No mic needed`} · no sign-up · stop any time</p>
           <div class="row actions">
             <button class="btn btn-primary" type="button" data-act="start" data-autofocus>${voice ? "Start chat" : "Start"} <span class="arrow">${icons.arrow}</span></button>
             <button class="btn btn-ghost" type="button" data-act="later">Not now</button>
           </div>
-          <p class="meta">${voice ? `${icons.mic} Voice chat` : `${icons.pointer} No mic needed`} · no sign-up · stop any time</p>
         </div>`;
       v.querySelector(".orb-slot")!.replaceWith(orb.el);
       this.trackPointer(v, orb);
@@ -202,11 +202,11 @@ export class Widget {
             <li><span class="ic">${icons.sparkle}</span><span>AI turns it into a summary for the team. It's only used to improve ${thing}.</span></li>
             <li><span class="ic">${icons.shield}</span><span>We don't want to know who you are. <strong>Stop any time.</strong></span></li>
           </ul>
+          ${voice ? `<p class="meta">Your browser will ask to use your microphone.</p>` : ""}
           <div class="row actions">
             <button class="btn btn-ghost" type="button" data-act="back">Back</button>
             <button class="btn btn-primary" type="button" data-act="go" data-autofocus>${voice ? icons.mic : ""} Start</button>
           </div>
-          ${voice ? `<p class="meta">Your browser will ask to use your microphone.</p>` : ""}
         </div>`;
       v.querySelector(".orb-slot")!.replaceWith(orb.el);
       this.trackPointer(v, orb);
@@ -253,7 +253,7 @@ export class Widget {
     } catch (err) {
       console.warn("[z2d] session failed to load", err);
       this.swap((v) => {
-        v.innerHTML = `<div class="stack"><h2 class="title">Couldn't start</h2><p class="body">Something went wrong on our side. Please try again later.</p><div class="row actions"><button class="btn btn-primary" type="button" data-act="x" data-autofocus>Close</button></div></div>`;
+        v.innerHTML = `<div class="stack"><h2 class="title">Couldn't start</h2><p class="body">Please try again later.</p><div class="row actions"><button class="btn btn-primary" type="button" data-act="x" data-autofocus>Close</button></div></div>`;
         this.on(v, { x: () => this.hide() });
       });
     }
@@ -435,9 +435,7 @@ export class Widget {
     const view = document.createElement("div");
     view.className = `view ${opts.className ?? ""} ${visible ? "enter" : ""}`;
     build(view);
-    const handle = document.createElement("div");
-    handle.className = "handle";
-    card.replaceChildren(handle, view);
+    card.replaceChildren(view);
     if (visible && !reducedMotion()) {
       const to = card.getBoundingClientRect().height;
       if (Math.abs(to - from) > 1) {
