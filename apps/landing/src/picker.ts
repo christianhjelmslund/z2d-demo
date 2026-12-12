@@ -4,8 +4,7 @@
 
 import { onAccent } from "@z2d/design-system";
 
-const WIDGET_URL: string = import.meta.env.VITE_Z2D_WIDGET_URL ?? "http://localhost:5181/z2d.js";
-const API_URL: string = import.meta.env.VITE_Z2D_API_URL || "http://localhost:3003";
+import { API_URL, WIDGET_URL } from "./urls";
 const SWATCHES = ["#5e5ce6", "#0a84ff", "#1f9d55", "#ff5a36", "#e8467c", "#1d1d1f"];
 const MAX_TASKS = 3;
 

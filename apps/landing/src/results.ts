@@ -7,7 +7,7 @@
 
 import "./styles.css";
 
-const API_URL: string = import.meta.env.VITE_Z2D_API_URL || "http://localhost:3003";
+import { API_URL } from "./urls";
 const POLL_MS = 3000;
 
 type Outcome = "completed" | "false-success" | "stuck" | "abandoned" | string;
