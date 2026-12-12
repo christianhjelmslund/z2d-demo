@@ -12,6 +12,12 @@ importers:
 
   apps/inject-proxy: {}
 
+  packages/design-system:
+    devDependencies:
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+
   packages/widget:
     dependencies:
       '@rrweb/record':

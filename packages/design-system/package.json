@@ -1,0 +1,20 @@
+{
+  "name": "@z2d/design-system",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "z2d design tokens: CSS custom properties + the same values for JS.",
+  "exports": {
+    ".": "./tokens.ts",
+    "./tokens": "./tokens.ts",
+    "./tokens.css": "./tokens.css"
+  },
+  "scripts": {
+    "build": "node scripts/build-css.ts",
+    "check": "node scripts/build-css.ts --check",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}
