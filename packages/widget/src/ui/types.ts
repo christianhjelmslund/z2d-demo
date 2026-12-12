@@ -9,6 +9,8 @@ import type { motion } from "./tokens";
 
 export interface UiHost {
   config: WidgetConfig;
+  /** Answers from the profile step; empty when skipped or not asked. */
+  profile: Record<string, string>;
   shadow: ShadowRoot;
   icons: typeof icons;
   motion: typeof motion;

@@ -78,8 +78,10 @@ export const createFakeSession: CreateSession = (config: SessionConfig, ev: Sess
 
   return {
     async start() {
-      setPhase("requesting-mic");
-      await sleep(900);
+      if (config.mode !== "clicks") {
+        setPhase("requesting-mic");
+        await sleep(900);
+      }
       setPhase("connecting");
       await sleep(1100);
       setPhase("interview");

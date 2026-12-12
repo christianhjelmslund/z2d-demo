@@ -134,6 +134,23 @@ p, h2, ul { margin: 0; padding: 0; }
 .points strong { color: var(--z2d-color-text); font-weight: var(--z2d-weight-semibold); }
 .points li > span:last-child { padding-top: var(--z2d-space-1); }
 
+/* ---------- profile ---------- */
+.field { display: flex; flex-direction: column; gap: var(--z2d-space-2); }
+.label { font-size: var(--z2d-text-xs); line-height: var(--z2d-leading-xs); font-weight: var(--z2d-weight-semibold); color: var(--z2d-color-text-secondary); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--z2d-space-1-5); }
+.chip-sm, .input {
+  font: inherit; color: var(--z2d-color-text);
+  height: var(--z2d-w-control-sm); border-radius: var(--z2d-radius-full);
+  border: 0; background: var(--z2d-color-surface-sunken);
+  transition: background-color var(--z2d-duration-fast) var(--z2d-ease-standard), color var(--z2d-duration-fast) var(--z2d-ease-standard);
+}
+.chip-sm { appearance: none; cursor: pointer; padding: 0 var(--z2d-space-3); font-weight: var(--z2d-weight-medium); font-variant-numeric: tabular-nums; }
+.chip-sm:hover { background-color: var(--z2d-w-accent-soft); }
+.chip-sm[aria-pressed="true"] { background-color: var(--z2d-accent); color: var(--z2d-w-on-accent); }
+.input { width: 100%; height: var(--z2d-w-control-h); padding: 0 var(--z2d-space-4); border-radius: var(--z2d-radius-lg); }
+.input::placeholder { color: var(--z2d-color-text-tertiary); }
+.chip-sm:focus-visible, .input:focus { outline: none; box-shadow: 0 0 0 2px var(--z2d-color-surface), 0 0 0 4px var(--z2d-accent); }
+
 /* ---------- minimised bubble ---------- */
 .bubble {
   appearance: none; border: 0; padding: 0; cursor: pointer; background: none;

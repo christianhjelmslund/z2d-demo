@@ -9,9 +9,14 @@
 //     data-minutes="10"              "Got <minutes> minutes?"
 //     data-delay="1500"              ms before the invite appears; "off" = only z2d("show")
 //     data-snooze-days="14"          how long "Not now" hides the invite
+//     data-mode="clicks"             no mic: tasks, rating and click log only (default "voice")
+//     data-ask="age,role"            optional profile questions after consent
 //     data-engine="fake"             force the scripted demo session
 //     data-demo                      demo mode (or ?z2d-demo): launcher always visible, no snooze
 //   ></script>
+
+export const ASK_KEYS = ["age", "role"] as const;
+export type AskKey = (typeof ASK_KEYS)[number];
 
 export interface WidgetConfig {
   projectId: string;
@@ -25,6 +30,9 @@ export interface WidgetConfig {
   engine: "auto" | "fake";
   /** Launcher always visible; Not now / End / Done collapse to it; nothing is snoozed. */
   demo: boolean;
+  mode: "voice" | "clicks";
+  /** Profile questions to ask after consent (data-ask). */
+  ask: AskKey[];
   /** Base URL the lazy session chunk is loaded from. */
   base: string;
 }
@@ -62,6 +70,11 @@ export function readConfig(): WidgetConfig {
     delay: d.delay === "off" ? null : num(d.delay, 1500),
     snoozeDays: num(d.snoozeDays, 14),
     engine: d.engine === "fake" || urlEngine ? "fake" : "auto",
+    mode: d.mode === "clicks" ? "clicks" : "voice",
+    ask: (d.ask ?? "")
+      .split(",")
+      .map((k) => k.trim().toLowerCase())
+      .filter((k, i, all): k is AskKey => (ASK_KEYS as readonly string[]).includes(k) && all.indexOf(k) === i),
     demo: d.demo !== undefined || /[?&]z2d-demo\b/.test(location.search),
     base,
   };

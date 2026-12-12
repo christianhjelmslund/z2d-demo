@@ -27,6 +27,10 @@ export interface SessionConfig {
   tasks: StudyTask[];
   /** e.g. "€20 credit". Shown in UI, mentioned by the agent. */
   reward?: string;
+  /** "voice" (default): voice conversation + click log. "clicks": no mic; tasks, rating and click log only. */
+  mode?: "voice" | "clicks";
+  /** Optional answers from the profile step (data-ask), e.g. { age: "25–34", role: "Designer" }. Skipped answers are absent. */
+  profile?: Record<string, string>;
 }
 
 export interface TranscriptEntry {

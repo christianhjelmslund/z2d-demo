@@ -12,6 +12,9 @@ export const PANEL_CSS = `
   color: var(--z2d-color-text-secondary); font-variant-numeric: tabular-nums;
 }
 .spacer { flex: 1; }
+/* clicks mode: no voice, so no talking orb or listening hint (the orb returns for the thank-you) */
+.panel[data-mode="clicks"]:not([data-phase="wrap-up"]) .orb, .panel[data-mode="clicks"] .hint { display: none; }
+.panel[data-mode="clicks"] .caption { min-height: 0; }
 /* recording indicator only while audio actually flows */
 .panel:is([data-phase="connecting"],[data-phase="requesting-mic"],[data-phase="mic-denied"],[data-phase="wrap-up"],[data-phase="error"]) .live { visibility: hidden; }
 .panel[data-phase="wrap-up"] .caption, .panel[data-phase="wrap-up"] .btn-end { display: none; }

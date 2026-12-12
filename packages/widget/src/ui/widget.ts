@@ -12,7 +12,7 @@ import { motion, tokenCss } from "./tokens";
 import type { UiHost } from "./types";
 import { loadSessionChunk } from "./lazy";
 
-type View = "hidden" | "invite" | "consent" | "session";
+type View = "hidden" | "invite" | "consent" | "profile" | "session";
 
 const HOST_TAG = "z2d-widget";
 const COMPLETED_SNOOZE_DAYS = 180;
@@ -44,6 +44,7 @@ export class Widget {
   private view: View = "hidden";
   private minimized = false;
   private session: { end(): void } | null = null;
+  private profile: Record<string, string> = {};
   private autoTimer: number | undefined;
   private busy: Promise<void> = Promise.resolve();
 
@@ -145,12 +146,14 @@ export class Widget {
   // ------------------------------------------------------------------ views
 
   private renderInvite(focus: boolean): void {
-    const { feature, reward, minutes } = this.config;
+    const { feature, reward, minutes, mode } = this.config;
+    const voice = mode === "voice";
     this.card.setAttribute("aria-labelledby", "z2d-title");
     this.card.setAttribute("aria-describedby", "z2d-desc");
     this.swap((v) => {
       const orb = createOrb("sm");
-      const about = feature ? `Chat with us about ${esc(feature)}` : "Tell us how this page works for you";
+      const thing = feature ? esc(feature) : "this page";
+      const about = voice ? `Chat with us about ${thing}` : `Try a few quick tasks on ${thing}`;
       const get = reward ? ` and get <span class="em">${esc(reward)}</span>.` : ".";
       v.innerHTML = `
         <div class="stack">
@@ -163,10 +166,10 @@ export class Widget {
             <button class="icon-btn" type="button" data-act="min" aria-label="Minimise">${icons.chevronDown}</button>
           </div>
           <div class="row">
-            <button class="btn btn-primary" type="button" data-act="start" data-autofocus>Start chat <span class="arrow">${icons.arrow}</span></button>
+            <button class="btn btn-primary" type="button" data-act="start" data-autofocus>${voice ? "Start chat" : "Start"} <span class="arrow">${icons.arrow}</span></button>
             <button class="btn btn-ghost" type="button" data-act="later">Not now</button>
           </div>
-          <p class="meta">${icons.mic} Voice chat · no sign-up · stop any time</p>
+          <p class="meta">${voice ? `${icons.mic} Voice chat` : `${icons.pointer} No mic needed`} · no sign-up · stop any time</p>
         </div>`;
       v.querySelector(".orb-slot")!.replaceWith(orb.el);
       this.trackPointer(v, orb);
@@ -177,27 +180,33 @@ export class Widget {
   private toConsent(): void {
     // Warm the session chunk while the person reads.
     loadSessionChunk(this.config.base).catch(() => {});
+    const voice = this.config.mode === "voice";
+    const thing = this.config.feature ? esc(this.config.feature) : "this page";
     this.view = "consent";
     this.card.setAttribute("aria-labelledby", "z2d-title");
     this.card.removeAttribute("aria-describedby");
     this.swap((v) => {
       const orb = createOrb("sm", "listening");
+      // Keep this honest: say only what the product actually does.
       v.innerHTML = `
         <div class="stack">
           <div class="consent-head">
             <span class="orb-slot"></span>
-            <h2 class="title" id="z2d-title">Before we start</h2>
+            <div class="invite-text">
+              <h2 class="title" id="z2d-title">Before we start</h2>
+              <p class="body">Help us improve ${thing}.</p>
+            </div>
           </div>
           <ul class="points">
-            <li><span class="ic">${icons.sparkle}</span><span>You'll talk to an <strong>AI interviewer</strong>.</span></li>
-            <li><span class="ic">${icons.mic}</span><span><strong>Audio</strong> and your <strong>clicks on this page</strong> are recorded.</span></li>
-            <li><span class="ic">${icons.hand}</span><span>You can <strong>stop any time</strong>.</span></li>
+            <li><span class="ic">${voice ? icons.mic : icons.pointer}</span><span>We record ${voice ? "<strong>your voice</strong> and " : ""}<strong>your clicks on this page</strong>, only during this session.</span></li>
+            <li><span class="ic">${icons.sparkle}</span><span>AI turns it into a summary, then <strong>the recording is deleted</strong>.</span></li>
+            <li><span class="ic">${icons.shield}</span><span>We don't want to know who you are. <strong>Stop any time.</strong></span></li>
           </ul>
           <div class="row">
             <button class="btn btn-ghost" type="button" data-act="back">Back</button>
-            <button class="btn btn-primary" type="button" data-act="go" data-autofocus>${icons.mic} Start</button>
+            <button class="btn btn-primary" type="button" data-act="go" data-autofocus>${voice ? icons.mic : ""} Start</button>
           </div>
-          <p class="meta">Your browser will ask to use your microphone.</p>
+          ${voice ? `<p class="meta">Your browser will ask to use your microphone.</p>` : ""}
         </div>`;
       v.querySelector(".orb-slot")!.replaceWith(orb.el);
       this.trackPointer(v, orb);
@@ -206,7 +215,58 @@ export class Widget {
           this.view = "invite";
           this.renderInvite(true);
         },
-        go: () => this.startSession(),
+        go: () => (this.config.ask.length ? this.toProfile() : this.startSession()),
+      });
+    });
+  }
+
+  /** Optional profile questions (data-ask). Every answer is optional. */
+  private toProfile(): void {
+    this.view = "profile";
+    const ask = this.config.ask;
+    const AGES = ["18–24", "25–34", "35–44", "45–54", "55+"];
+    this.swap((v) => {
+      const age = ask.includes("age")
+        ? `<div class="field"><p class="label" id="z2d-age">Age</p><div class="chips" role="group" aria-labelledby="z2d-age">${AGES.map(
+            (a) => `<button class="chip-sm" type="button" data-age="${a}" aria-pressed="false">${a}</button>`,
+          ).join("")}</div></div>`
+        : "";
+      const role = ask.includes("role")
+        ? `<div class="field"><label class="label" for="z2d-role">Your role</label><input class="input" id="z2d-role" maxlength="40" autocomplete="off" placeholder="e.g. Product designer"></div>`
+        : "";
+      v.innerHTML = `
+        <div class="stack">
+          <div class="invite-text">
+            <h2 class="title" id="z2d-title">A bit about you</h2>
+            <p class="body">Optional. It helps us read the results.</p>
+          </div>
+          ${age}${role}
+          <div class="row">
+            <button class="btn btn-ghost" type="button" data-act="skip">Skip</button>
+            <button class="btn btn-primary" type="button" data-act="next" data-autofocus>Continue <span class="arrow">${icons.arrow}</span></button>
+          </div>
+        </div>`;
+      v.addEventListener("click", (e) => {
+        const chip = (e.target as HTMLElement).closest<HTMLElement>("[data-age]");
+        if (!chip) return;
+        const on = chip.getAttribute("aria-pressed") !== "true";
+        v.querySelectorAll("[data-age]").forEach((c) => c.setAttribute("aria-pressed", "false"));
+        chip.setAttribute("aria-pressed", String(on));
+      });
+      this.on(v, {
+        skip: () => {
+          this.profile = {};
+          this.startSession();
+        },
+        next: () => {
+          const p: Record<string, string> = {};
+          const a = v.querySelector<HTMLElement>('[data-age][aria-pressed="true"]')?.dataset.age;
+          const r = v.querySelector<HTMLInputElement>("#z2d-role")?.value.trim().slice(0, 40);
+          if (a) p.age = a;
+          if (r) p.role = r;
+          this.profile = p;
+          this.startSession();
+        },
       });
     });
   }
@@ -355,6 +415,7 @@ export class Widget {
     const self = this;
     return {
       config: this.config,
+      profile: this.profile,
       shadow: this.shadow,
       icons,
       motion,

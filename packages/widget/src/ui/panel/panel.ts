@@ -35,9 +35,9 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
 
   const view = host.swap((v) => {
     v.innerHTML = `
-      <div class="panel" data-phase="connecting">
+      <div class="panel" data-phase="connecting" data-mode="${host.config.mode}">
         <div class="p-head">
-          <span class="live"><i class="rec"></i><span>Recording</span><span class="timer">0:00</span></span>
+          <span class="live"><i class="rec"></i><span>${host.config.mode === "clicks" ? "Recording clicks" : "Recording"}</span><span class="timer">0:00</span></span>
           <span class="spacer"></span>
           <button class="icon-btn" type="button" data-act="min" aria-label="Minimise">${icons.chevronDown}</button>
           <button class="btn btn-end" type="button" data-act="end">End</button>
@@ -201,7 +201,7 @@ export function mountPanel(host: UiHost, createSession: CreateSession, tasks: St
   };
 
   const session: Session = createSession(
-    { projectId: host.config.projectId, tasks, reward: host.config.reward },
+    { projectId: host.config.projectId, tasks, reward: host.config.reward, mode: host.config.mode, profile: host.profile },
     {
       onPhase: (p, detail) => {
         try {
