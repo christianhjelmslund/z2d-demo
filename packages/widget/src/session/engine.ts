@@ -254,8 +254,9 @@ export function createEngine(initialConfig: SessionConfig, events: SessionEvents
     nudges = 0;
     lastNudge = -Infinity;
     lastHeard = now();
-    setPhase("task");
+    // Task first, then phase: the UI renders the task when the phase changes.
     safe(() => events.onTask(tasks[i], i, tasks.length));
+    setPhase("task");
     provider!.setMode("task");
     const line = prompts.taskStart(tasks[i], i, tasks.length);
     provider!.say(line.instructions, line.script);

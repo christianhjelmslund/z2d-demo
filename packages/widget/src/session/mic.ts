@@ -7,8 +7,43 @@ export class MicDeniedError extends Error {
   }
 }
 
+/**
+ * Dev/demo aid: `?z2d-mic=fake` on the page URL gives a synthetic mic (a quiet
+ * tone) instead of calling getUserMedia, for browsers that can't grant one
+ * (automated panes, CI). It only affects the visitor's own session.
+ */
+export function fakeMicRequested(): boolean {
+  try {
+    return new URLSearchParams(location.search).get("z2d-mic") === "fake";
+  } catch {
+    return false;
+  }
+}
+
+export function createFakeMic(): MediaStream {
+  const ctx = new AudioContext();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const dest = ctx.createMediaStreamDestination();
+  osc.frequency.value = 220;
+  gain.gain.value = 0.02;
+  osc.connect(gain).connect(dest);
+  osc.start();
+  const stream = dest.stream;
+  // Close the audio context when the session stops the track.
+  const stop = MediaStreamTrack.prototype.stop;
+  stream.getAudioTracks().forEach((t) => {
+    t.stop = function () {
+      stop.call(this);
+      void ctx.close().catch(() => {});
+    };
+  });
+  return stream;
+}
+
 /** Ask for the mic. Throws MicDeniedError on refusal or no device. */
 export async function acquireMic(): Promise<MediaStream> {
+  if (fakeMicRequested()) return createFakeMic();
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new MicDeniedError(
       window.isSecureContext === false
