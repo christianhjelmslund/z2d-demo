@@ -1,0 +1,21 @@
+# Cloudflare Worker for the z2d API (free plan). Same routes as `pnpm api`.
+# Deploy steps: docs/api.md, "Deploy to Cloudflare".
+name = "z2d-api"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+# Session data, results, outbox and project studies.
+# Create the namespace once and paste its id below:
+#   pnpm --filter @z2d/api exec wrangler kv namespace create Z2D
+[[kv_namespaces]]
+binding = "Z2D"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Finalise sessions whose tab closed (last checkpoint older than 10 min).
+[triggers]
+crons = ["*/10 * * * *"]
+
+# Optional settings. Secrets go through `wrangler secret put OPENAI_API_KEY`,
+# never into this file.
+[vars]
+Z2D_DELETE_RAW_AFTER_PROCESSING = "0"

@@ -1,12 +1,12 @@
-// The "database": one folder per session under <dataDir>/sessions/<id>/.
-// Plain JSON files, written atomically (tmp + rename) so a reader never sees
-// half a file. Good enough for a mock; swap for a real store behind the same
-// methods later.
+// The "database". Keys mirror a folder layout:
+//   sessions/<id>/meta.json, sessions/<id>/result.json, sessions/<id>/audio.webm, ...
+//   projects/<projectId>/study.json
+//   outbox/<sessionId>.json
+// SessionStore holds the logic; subclasses supply byte storage:
+//   FsStore (store-fs.ts): a folder on disk, for the local Node server.
+//   KvStore (store-kv.ts): Cloudflare Workers KV, for the hosted Worker.
+// No Node imports here: this file also runs on Workers.
 
-import { mkdir, readFile, readdir, rename, rm, writeFile, appendFile, stat } from "node:fs/promises";
-import { createReadStream } from "node:fs";
-import { dirname, join } from "node:path";
-import { randomBytes } from "node:crypto";
 import type { Meta, StudyTask } from "./types.js";
 
 export interface ProjectStudy {
@@ -20,7 +20,7 @@ export interface ProjectStudy {
   tasks: StudyTask[];
 }
 
-/** Everything in a session folder except these two is raw and deleted after processing. */
+/** Everything in a session folder except these two is raw and deleted after processing (when enabled). */
 export const KEEP_FILES = ["meta.json", "result.json"] as const;
 
 /** Seeded on start for project "demo" if missing. */
@@ -39,86 +39,58 @@ export const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
 export const AUDIO_FILES = ["audio.webm", "audio.mp4"] as const;
 
-export class SessionStore {
-  readonly sessionsDir: string;
-  readonly outboxDir: string;
+export interface Blob {
+  body: ReadableStream<Uint8Array> | Uint8Array;
+  size: number;
+}
 
-  constructor(readonly dataDir: string) {
-    this.sessionsDir = join(dataDir, "sessions");
-    this.outboxDir = join(dataDir, "outbox");
+export function randomHex(bytes: number): string {
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export abstract class SessionStore {
+  // --- storage primitives (keys are relative paths) ---
+  protected abstract readText(key: string): Promise<string | null>;
+  protected abstract writeText(key: string, text: string): Promise<void>;
+  /** false: not stored (too big for this backend). */
+  protected abstract writeBytes(key: string, bytes: Uint8Array, append: boolean): Promise<boolean>;
+  protected abstract openBytes(key: string): Promise<Blob | null>;
+  protected abstract remove(key: string): Promise<void>;
+  /** ids under sessions/ */
+  protected abstract listSessionIds(): Promise<string[]>;
+  /** file names under sessions/<id>/ */
+  protected abstract listSessionFiles(id: string): Promise<string[]>;
+  /** Human-readable location of a key, for logs. */
+  abstract describe(key: string): string;
+
+  static newId(): string {
+    return `s_${Date.now().toString(36)}_${randomHex(4)}`;
   }
 
   async init(): Promise<void> {
-    await mkdir(this.sessionsDir, { recursive: true });
-    await mkdir(this.outboxDir, { recursive: true });
-    const demo = join(this.dataDir, "projects", "demo", "study.json");
-    if (!(await stat(demo).catch(() => null))) {
-      await mkdir(dirname(demo), { recursive: true });
-      await writeAtomic(demo, JSON.stringify(DEMO_STUDY, null, 2) + "\n");
-    }
+    if (!(await this.readText("projects/demo/study.json"))) await this.writeProjectStudy("demo", DEMO_STUDY);
   }
 
-  async writeProjectStudy(projectId: string, study: ProjectStudy): Promise<void> {
-    const dir = join(this.dataDir, "projects", this.checkId(projectId));
-    await mkdir(dir, { recursive: true });
-    await writeAtomic(join(dir, "study.json"), JSON.stringify(study, null, 2) + "\n");
-  }
-
-  /** Deletes raw session files (audio, transcript, interactions, ...). Keeps meta.json and result.json. */
-  async purgeRaw(id: string): Promise<string[]> {
-    const dir = this.dir(id);
-    const names = await readdir(dir).catch(() => [] as string[]);
-    const raw = names.filter((n) => !(KEEP_FILES as readonly string[]).includes(n));
-    await Promise.all(raw.map((n) => rm(join(dir, n), { force: true, recursive: true })));
-    return raw;
-  }
-
-  /** data/projects/<projectId>/study.json, or null. */
-  async getProjectStudy(projectId: string): Promise<ProjectStudy | null> {
-    try {
-      return JSON.parse(await readFile(join(this.dataDir, "projects", this.checkId(projectId), "study.json"), "utf8"));
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw e;
-    }
-  }
-
-  static newId(): string {
-    return `s_${Date.now().toString(36)}_${randomBytes(4).toString("hex")}`;
-  }
-
-  dir(id: string): string {
-    if (!ID_RE.test(id)) throw new Error(`invalid session id: ${id}`);
-    return join(this.sessionsDir, id);
-  }
-
-  async exists(id: string): Promise<boolean> {
-    return stat(this.dir(id)).then(
-      () => true,
-      () => false,
-    );
+  protected key(id: string, name: string): string {
+    return `sessions/${checkId(id)}/${name}`;
   }
 
   async writeJson(id: string, name: string, value: unknown): Promise<void> {
-    const dir = this.dir(id);
-    await mkdir(dir, { recursive: true });
-    await writeAtomic(join(dir, name), JSON.stringify(value, null, 2) + "\n");
+    await this.writeText(this.key(id, name), JSON.stringify(value, null, 2) + "\n");
   }
 
   async readJson<T>(id: string, name: string): Promise<T | null> {
-    try {
-      return JSON.parse(await readFile(join(this.dir(id), name), "utf8")) as T;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw e;
-    }
+    const t = await this.readText(this.key(id, name));
+    return t === null ? null : (JSON.parse(t) as T);
   }
 
   getMeta(id: string): Promise<Meta | null> {
     return this.readJson<Meta>(id, "meta.json");
   }
 
-  /** Read-modify-write meta.json. Callers in this process are serialised per id. */
+  /** Read-modify-write meta.json, serialised per id within this process/isolate. */
   async updateMeta(id: string, patch: Partial<Meta> & Pick<Meta, "projectId">): Promise<Meta> {
     return this.lock(id, async () => {
       const now = Date.now();
@@ -136,45 +108,46 @@ export class SessionStore {
     });
   }
 
-  async writeAudio(id: string, bytes: Uint8Array, contentType: string, append: boolean): Promise<string> {
+  /** Returns the stored file name, or null if the backend could not keep it (size). */
+  async writeAudio(id: string, bytes: Uint8Array, contentType: string, append: boolean): Promise<string | null> {
     const name = contentType.includes("mp4") ? "audio.mp4" : "audio.webm";
-    const dir = this.dir(id);
-    await mkdir(dir, { recursive: true });
-    const path = join(dir, name);
-    if (append) await appendFile(path, bytes);
-    else await writeAtomic(path, bytes);
-    return name;
+    return (await this.writeBytes(this.key(id, name), bytes, append)) ? name : null;
   }
 
-  async findAudio(id: string): Promise<{ path: string; type: string; size: number } | null> {
+  async openAudio(id: string): Promise<(Blob & { type: string }) | null> {
     for (const name of AUDIO_FILES) {
-      const path = join(this.dir(id), name);
-      const s = await stat(path).catch(() => null);
-      if (s?.isFile()) return { path, type: name.endsWith("mp4") ? "audio/mp4" : "audio/webm", size: s.size };
+      const b = await this.openBytes(this.key(id, name));
+      if (b) return { ...b, type: name.endsWith("mp4") ? "audio/mp4" : "audio/webm" };
     }
     return null;
   }
 
-  audioStream(path: string) {
-    return createReadStream(path);
-  }
-
   async listMetas(): Promise<Meta[]> {
-    const ids = await readdir(this.sessionsDir).catch(() => [] as string[]);
-    const metas = await Promise.all(ids.filter((id) => ID_RE.test(id)).map((id) => this.getMeta(id).catch(() => null)));
+    const ids = (await this.listSessionIds()).filter((id) => ID_RE.test(id));
+    const metas = await Promise.all(ids.map((id) => this.getMeta(id).catch(() => null)));
     return metas.filter((m): m is Meta => !!m).sort((a, b) => b.createdAt - a.createdAt);
   }
 
-  async writeOutbox(id: string, value: unknown): Promise<string> {
-    await mkdir(this.outboxDir, { recursive: true });
-    const path = join(this.outboxDir, `${this.checkId(id)}.json`);
-    await writeAtomic(path, JSON.stringify(value, null, 2) + "\n");
-    return path;
+  /** Deletes raw session files (audio, transcript, interactions, ...). Keeps meta.json and result.json. */
+  async purgeRaw(id: string): Promise<string[]> {
+    const raw = (await this.listSessionFiles(checkId(id))).filter((n) => !(KEEP_FILES as readonly string[]).includes(n));
+    await Promise.all(raw.map((n) => this.remove(this.key(id, n))));
+    return raw;
   }
 
-  private checkId(id: string): string {
-    if (!ID_RE.test(id)) throw new Error(`invalid session id: ${id}`);
-    return id;
+  async writeOutbox(id: string, value: unknown): Promise<string> {
+    const key = `outbox/${checkId(id)}.json`;
+    await this.writeText(key, JSON.stringify(value, null, 2) + "\n");
+    return this.describe(key);
+  }
+
+  async writeProjectStudy(projectId: string, study: ProjectStudy): Promise<void> {
+    await this.writeText(`projects/${checkId(projectId)}/study.json`, JSON.stringify(study, null, 2) + "\n");
+  }
+
+  async getProjectStudy(projectId: string): Promise<ProjectStudy | null> {
+    const t = await this.readText(`projects/${checkId(projectId)}/study.json`);
+    return t === null ? null : (JSON.parse(t) as ProjectStudy);
   }
 
   private locks = new Map<string, Promise<unknown>>();
@@ -190,10 +163,9 @@ export class SessionStore {
   }
 }
 
-async function writeAtomic(path: string, data: string | Uint8Array): Promise<void> {
-  const tmp = `${path}.${process.pid}.${randomBytes(3).toString("hex")}.tmp`;
-  await writeFile(tmp, data);
-  await rename(tmp, path);
+export function checkId(id: string): string {
+  if (!ID_RE.test(id)) throw new Error(`invalid id: ${id}`);
+  return id;
 }
 
 function stripUndefined<T extends object>(o: T): Partial<T> {

@@ -191,7 +191,17 @@ Streams the recording. `404` if none, or after processing when
 
 ### `GET /v1/projects/:projectId/sessions`
 
-Response `200` `{ "sessions": Meta[] }`, newest first. Optional `?studyId=`.
+For the live results view. Newest first, optional `?studyId=`. Response `200`:
+
+```jsonc
+{ "sessions": [ {
+  "sessionId": "s_…", "createdAt": 1765540000000, "status": "processed",
+  "mode": "voice", "profile": { "role": "PM" } /* or null */,
+  "finished": true, "durationMs": 120000,
+  "tasks": [ { "taskId": "t1", "prompt": "Find a report", "outcome": "stuck", "ease": 2 } ],  // [] until processed
+  "summary": "0 of 1 task completed, 1 stuck. …"                                              // null until processed
+} ] }
+```
 
 ### `GET /v1/projects/:projectId/study` — study config for the widget
 
@@ -299,7 +309,7 @@ Notification payload (outbox file and webhook body):
 
 | piece | default (no env) | real (env set) |
 | --- | --- | --- |
-| database | folder under `data/` | — |
+| database | folder under `data/` (Node) | Workers KV, same key layout (Worker) |
 | processing queue | in-process, serial | (pluggable `ProcessingQueue`) |
 | summary + quotes | deterministic `MockSummarizer` | none yet: no external AI call (local vs cloud model undecided) |
 | raw data | kept in the session folder | `Z2D_DELETE_RAW_AFTER_PROCESSING=1` → deleted after processing |
@@ -307,6 +317,38 @@ Notification payload (outbox file and webhook body):
 | voice token | `provider: "mock"` / `501` | `OPENAI_API_KEY` → OpenAI Realtime ephemeral key (`Z2D_REALTIME_MODEL`, `Z2D_REALTIME_VOICE`) |
 
 Keys come from env only (`apps/api/.env`, see `apps/api/.env.example`). Never commit `.env`.
+
+## Deploy to Cloudflare (free plan)
+
+`src/worker.ts` serves the same routes as `pnpm api`, storing everything in a
+Workers KV namespace with keys that mirror the folder layout
+(`sessions/<id>/meta.json`, `sessions/<id>/result.json`,
+`projects/<id>/study.json`, `outbox/<id>.json`). Processing runs right after
+`/result` via `ctx.waitUntil`; a cron trigger every 10 min finalises
+abandoned sessions. Audio over 20 MB is not stored on the Worker (KV value
+limit); `meta.audioNote` says so.
+
+One-time setup, from the repo root:
+
+```bash
+pnpm --filter @z2d/api exec wrangler login
+```
+
+```bash
+pnpm --filter @z2d/api exec wrangler kv namespace create Z2D
+```
+
+Paste the printed `id` into `apps/api/wrangler.toml` (replace
+`REPLACE_WITH_KV_NAMESPACE_ID`), then deploy:
+
+```bash
+pnpm --filter @z2d/api deploy:worker
+```
+
+It prints the URL (`https://z2d-api.<your-subdomain>.workers.dev`); use it as
+the widget's `data-api`. Optional: `pnpm --filter @z2d/api exec wrangler secret put OPENAI_API_KEY`
+for real voice tokens. Try it locally first, no login needed:
+`pnpm --filter @z2d/api dev:worker` (port 8787, local KV).
 
 ## Try it
 

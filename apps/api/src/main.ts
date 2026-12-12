@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createApp, sweepAbandoned } from "./app.js";
 import { MultiNotifier, OutboxNotifier, WebhookNotifier, type Notifier } from "./notifier.js";
 import { InProcessQueue, Processor } from "./processor.js";
-import { SessionStore } from "./store.js";
+import { FsStore } from "./store-fs.js";
 import { MockSummarizer, type Summarizer } from "./summarizer.js";
 import { OpenAIRealtimeMinter, type VoiceMinter } from "./voice.js";
 
@@ -16,7 +16,7 @@ const port = Number(env.PORT ?? 3003);
 const dataDir = resolve(env.Z2D_DATA_DIR ?? resolve(here, "../data"));
 const abandonAfterMs = Number(env.Z2D_ABANDON_AFTER_MS ?? 10 * 60_000);
 
-const store = new SessionStore(dataDir);
+const store = new FsStore(dataDir);
 await store.init();
 
 // Mock only until the local-vs-cloud model decision is made.

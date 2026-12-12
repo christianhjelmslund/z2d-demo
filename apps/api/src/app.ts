@@ -3,11 +3,9 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { cors } from "hono/cors";
-import { Readable } from "node:stream";
-import { randomBytes } from "node:crypto";
 import type { ProcessingQueue } from "./processor.js";
-import { ID_RE, SessionStore } from "./store.js";
-import type { Consent, Meta, Mode, SessionUpload, Study, StudyTask, TaskResultIn } from "./types.js";
+import { ID_RE, randomHex, SessionStore } from "./store.js";
+import type { Consent, Meta, Mode, Result, SessionUpload, Study, StudyTask, TaskResultIn } from "./types.js";
 import { MOCK_VOICE, type VoiceMinter } from "./voice.js";
 
 export interface AppDeps {
@@ -137,6 +135,12 @@ export function createApp(deps: AppDeps) {
     if (!bytes.byteLength) throw new HttpError(400, "Empty audio body.");
     const append = c.req.query("append") === "1";
     const name = await store.writeAudio(id, bytes, c.req.header("content-type") ?? "audio/webm", append);
+    if (!name) {
+      const audioNote = "Audio not stored: over the 20 MB limit of the hosted store.";
+      await store.updateMeta(id, { projectId: meta.projectId, audioNote });
+      log(`[api] ${id}: ${audioNote}`);
+      return c.body(null, 204);
+    }
     await store.updateMeta(id, { projectId: meta.projectId, hasAudio: true });
     log(`[api] ${id}: ${append ? "appended" : "stored"} ${bytes.byteLength} bytes to ${name}`);
     return c.body(null, 204);
@@ -162,10 +166,9 @@ export function createApp(deps: AppDeps) {
 
   app.get("/v1/sessions/:id/audio", async (c) => {
     const id = requireId(c.req.param("id"), "session id");
-    const audio = await store.findAudio(id);
+    const audio = await store.openAudio(id);
     if (!audio) throw new HttpError(404, `No audio for session ${id}.`);
-    const stream = Readable.toWeb(store.audioStream(audio.path)) as ReadableStream;
-    return new Response(stream, { headers: { "content-type": audio.type, "content-length": String(audio.size) } });
+    return new Response(audio.body, { headers: { "content-type": audio.type, "content-length": String(audio.size) } });
   });
 
   app.post("/v1/projects", async (c) => {
@@ -186,7 +189,7 @@ export function createApp(deps: AppDeps) {
       id: `t${i + 1}`,
       prompt: str((t as Record<string, unknown> | null)?.prompt, `tasks[${i}].prompt`, 300, true)!,
     }));
-    const projectId = `p_${randomBytes(5).toString("hex")}`;
+    const projectId = `p_${randomHex(5)}`;
     const studyId = `st_${Date.now().toString(36)}`;
     await store.writeProjectStudy(projectId, {
       studyId,
@@ -212,8 +215,25 @@ export function createApp(deps: AppDeps) {
   app.get("/v1/projects/:projectId/sessions", async (c) => {
     const projectId = requireId(c.req.param("projectId"), "projectId");
     const studyId = c.req.query("studyId");
-    const sessions = (await store.listMetas()).filter(
+    const metas = (await store.listMetas()).filter(
       (m) => m.projectId === projectId && (!studyId || m.studyId === studyId),
+    );
+    // Live results view: one compact row per session, newest first.
+    const sessions = await Promise.all(
+      metas.map(async (m) => {
+        const r = await store.readJson<Result>(m.sessionId, "result.json").catch(() => null);
+        return {
+          sessionId: m.sessionId,
+          createdAt: m.createdAt,
+          status: m.status,
+          mode: m.mode ?? "voice",
+          profile: m.profile ?? null,
+          finished: m.finished ?? null,
+          durationMs: m.durationMs ?? null,
+          tasks: (r?.tasks ?? []).map((t) => ({ taskId: t.taskId, prompt: t.prompt, outcome: t.outcome, ease: t.ease })),
+          summary: r?.summary ?? null,
+        };
+      }),
     );
     return c.json({ sessions });
   });

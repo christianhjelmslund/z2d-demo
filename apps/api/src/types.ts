@@ -108,6 +108,8 @@ export interface Meta {
   /** finalised by the server from a checkpoint because the tab went away */
   abandoned?: boolean;
   hasAudio?: boolean;
+  /** why audio was not stored (hosted store size limit) */
+  audioNote?: string;
   error?: string | null;
 }
 

@@ -6,6 +6,8 @@ import { createApp, sweepAbandoned } from "../src/app.js";
 import { MultiNotifier, OutboxNotifier } from "../src/notifier.js";
 import { InProcessQueue, Processor } from "../src/processor.js";
 import { SessionStore } from "../src/store.js";
+import { FsStore } from "../src/store-fs.js";
+import { KvStore, MemoryKV } from "../src/store-kv.js";
 import { MockSummarizer } from "../src/summarizer.js";
 import type { Result } from "../src/types.js";
 import type { VoiceMinter } from "../src/voice.js";
@@ -31,7 +33,7 @@ function setup(del: boolean) {
 
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "z2d-api-"));
-  store = new SessionStore(dataDir);
+  store = new FsStore(dataDir);
   await store.init();
   setup(false);
   logs.length = 0;
@@ -295,5 +297,65 @@ describe("validation and voice", () => {
     expect(start.status).toBe(201);
     expect(await start.json()).toMatchObject({ voice: { provider: "mock" }, voiceError: "boom" });
     expect((await makeApp(failing).request("/v1/voice/token", json({}))).status).toBe(502);
+  });
+});
+
+describe("KV store (Cloudflare Worker)", () => {
+  it("runs the same round trip on KV keys that mirror the folder layout", async () => {
+    const kv = new MemoryKV();
+    store = new KvStore(kv, 4); // tiny audio limit to exercise the drop
+    await store.init();
+    setup(false);
+    const app = makeApp();
+
+    const { sessionId } = (await (await app.request("/v1/sessions", json({ ...study, mode: "clicks", profile: { role: "PM" } }))).json()) as {
+      sessionId: string;
+    };
+    const audio = (n: number, append = false) =>
+      app.request(`/v1/sessions/${sessionId}/audio${append ? "?append=1" : ""}`, {
+        method: "POST",
+        headers: { "content-type": "audio/webm" },
+        body: new Uint8Array(n).fill(7),
+      });
+    await audio(3);
+    expect((await store.getMeta(sessionId))?.hasAudio).toBe(true);
+    await audio(3, true); // 6 bytes > limit 4: dropped, noted
+    expect((await store.getMeta(sessionId))?.audioNote).toMatch(/20 MB/);
+
+    await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
+    await queue.idle();
+
+    const keys = [...kv.data.keys()];
+    for (const k of ["meta.json", "result.json", "transcript.json", "interactions.json", "audio.webm"]) {
+      expect(keys).toContain(`sessions/${sessionId}/${k}`);
+    }
+    expect(keys).toContain(`outbox/${sessionId}.json`);
+    expect(keys).toContain("projects/demo/study.json");
+
+    const list = (await (await app.request("/v1/projects/acme/sessions")).json()) as { sessions: Record<string, unknown>[] };
+    expect(list.sessions).toHaveLength(1);
+    expect(list.sessions[0]).toMatchObject({
+      sessionId,
+      mode: "clicks",
+      profile: { role: "PM" },
+      status: "processed",
+      tasks: [
+        { taskId: "export", outcome: "false-success", ease: 3 },
+        { taskId: "share", outcome: "stuck", ease: 2 },
+        { taskId: "filter", outcome: "completed", ease: 6 },
+      ],
+    });
+    expect(list.sessions[0].summary).toContain("1 of 3 tasks completed");
+
+    const a = await app.request(`/v1/sessions/${sessionId}/audio`);
+    expect([...new Uint8Array(await a.arrayBuffer())]).toEqual([7, 7, 7]);
+
+    setup(true);
+    await makeApp().request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
+    await queue.idle();
+    expect([...kv.data.keys()].filter((k) => k.startsWith(`sessions/${sessionId}/`)).sort()).toEqual([
+      `sessions/${sessionId}/meta.json`,
+      `sessions/${sessionId}/result.json`,
+    ]);
   });
 });
