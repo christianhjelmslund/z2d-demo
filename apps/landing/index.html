@@ -25,13 +25,7 @@
           <span class="brand__orb" aria-hidden="true"></span>
           <span class="brand__word">z2d</span>
         </a>
-        <nav class="nav__links" aria-label="Primary">
-          <a href="#how">How it works</a>
-          <a href="#verified">Verified outcomes</a>
-          <a href="#brand">Make it yours</a>
-          <a href="#install">Install</a>
-        </nav>
-        <a class="btn btn--sm btn--primary" href="#access">Request access</a>
+        <button class="btn btn--sm btn--primary" type="button" data-try>Try it out</button>
       </div>
     </header>
 
@@ -49,12 +43,10 @@
             No panels. No scheduling. No new tab. You learn what they did, not just what they said.
           </p>
           <div class="hero__actions reveal">
-            <a class="btn btn--lg btn--primary" href="#access">Request early access</a>
-            <a class="btn btn--lg btn--quiet" href="#how">
-              See how it works
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
-            </a>
+            <button class="btn btn--lg btn--primary" type="button" data-try>Try it out</button>
+            <div class="swatches" role="radiogroup" aria-label="Widget colour" data-swatches></div>
           </div>
+          <p class="hero__hint reveal" data-status>Opens a real z2d session on this page. Pick a colour to theme it.</p>
         </div>
 
         <div class="container container--wide">
@@ -154,13 +146,6 @@
             </div>
           </figure>
         </div>
-
-        <ul class="container proof reveal" aria-label="At a glance">
-          <li><b>1</b><span>script tag to install</span></li>
-          <li><b>0</b><span>calls to schedule</span></li>
-          <li><b>2 min</b><span>per session, in the flow</span></li>
-          <li><b>100%</b><span>real users of the live feature</span></li>
-        </ul>
       </section>
 
       <!-- ───────────────────────── How it works ───────────────────────── -->
@@ -231,172 +216,6 @@
         </div>
       </section>
 
-      <!-- ───────────────────────── Said vs did ───────────────────────── -->
-      <section class="section section--dark" id="verified" data-theme="dark">
-        <div class="container">
-          <header class="section__head reveal">
-            <p class="eyebrow">Verified outcomes</p>
-            <h2 class="headline">People say “done.”<br /><span class="headline__soft">z2d checks.</span></h2>
-            <p class="lede">
-              Interviews capture what people believe happened. z2d sits on the page, so every task is checked against
-              what actually happened: the clicks, the state, the result.
-            </p>
-          </header>
-
-          <div class="verify reveal">
-            <div class="verify__card">
-              <p class="verify__label">What they said</p>
-              <blockquote class="verify__quote">
-                “Yeah, got it. Exported. That was easy.”
-              </blockquote>
-              <p class="verify__meta">Session 14 · Task 2 · 00:41</p>
-              <div class="verify__badge verify__badge--said">Reported: complete</div>
-            </div>
-
-            <div class="verify__vs" aria-hidden="true">vs</div>
-
-            <div class="verify__card">
-              <p class="verify__label">What actually happened</p>
-              <ol class="log">
-                <li><time>00:12</time><span>Opened <b>Export</b> menu</span><i class="log__ok"></i></li>
-                <li><time>00:19</time><span>Chose <b>PDF</b>, not CSV</span><i class="log__warn"></i></li>
-                <li><time>00:31</time><span>Download started: <b>revenue.pdf</b></span><i class="log__warn"></i></li>
-                <li><time>00:41</time><span>Pressed <b>Complete</b></span><i class="log__no"></i></li>
-              </ol>
-              <div class="verify__badge verify__badge--did">Verified: not complete</div>
-            </div>
-          </div>
-
-          <div class="gap reveal">
-            <div class="gap__bar">
-              <div class="gap__label"><span>Said done</span><b>11 of 12</b></div>
-              <div class="gap__track"><span style="--v: 91.6%"></span></div>
-            </div>
-            <div class="gap__bar">
-              <div class="gap__label"><span>Actually done</span><b>6 of 12</b></div>
-              <div class="gap__track gap__track--did"><span style="--v: 50%"></span></div>
-            </div>
-            <p class="gap__note">Example study in Acme Analytics: “Export last month’s revenue as a CSV.”</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- ───────────────────────── Friction ───────────────────────── -->
-      <section class="section" id="friction">
-        <div class="container">
-          <header class="section__head reveal">
-            <p class="eyebrow">Why it works</p>
-            <h2 class="headline">Every step you remove<br />is a user you keep.</h2>
-            <p class="lede">
-              Recruiting panels, booking calls and sending links all lose people, and the ones who remain aren’t the
-              ones using your feature today. z2d asks the right person at the right moment, where they already are.
-            </p>
-          </header>
-
-          <div class="paths reveal">
-            <div class="path">
-              <p class="path__title">A typical remote study</p>
-              <ol class="path__steps">
-                <li>Write a screener</li>
-                <li>Recruit from a panel</li>
-                <li>Email a link</li>
-                <li>Book a time slot</li>
-                <li>Install or sign in</li>
-                <li>Join the call</li>
-                <li>Recreate the context</li>
-              </ol>
-              <p class="path__foot"><b>Days to weeks.</b> People who aren’t your users, in a test setup.</p>
-            </div>
-            <div class="path path--z2d">
-              <p class="path__title">z2d</p>
-              <ol class="path__steps">
-                <li>Use the feature</li>
-                <li>Tap Start</li>
-              </ol>
-              <p class="path__foot"><b>Seconds.</b> Your real users, in your real product, with their real data.</p>
-              <span class="w-orb w-orb--lg path__orb" aria-hidden="true"></span>
-            </div>
-          </div>
-
-          <ul class="features reveal">
-            <li>
-              <svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 21h14" /></svg>
-              <h3>Lightweight</h3>
-              <p>A tiny loader. The voice and recording code only loads after someone says yes.</p>
-            </li>
-            <li>
-              <svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M9 12h6" /></svg>
-              <h3>Never in the way</h3>
-              <p>The panel floats aside so the page stays usable. “Not now” is remembered.</p>
-            </li>
-            <li>
-              <svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
-              <h3>Consent first</h3>
-              <p>One clear screen explains what’s recorded before the mic turns on.</p>
-            </li>
-            <li>
-              <svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>
-              <h3>Always on</h3>
-              <p>Studies run continuously. Ship on Tuesday, hear from users on Tuesday.</p>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- ───────────────────────── Brand picker ───────────────────────── -->
-      <section class="section section--subtle" id="brand">
-        <div class="container">
-          <header class="section__head reveal">
-            <p class="eyebrow">Make it yours</p>
-            <h2 class="headline">Looks like your product.<br /><span class="headline__soft">Because it should.</span></h2>
-            <p class="lede">Pick your brand colour. This is the real z2d widget, re-theming live.</p>
-          </header>
-
-          <div class="studio reveal">
-            <div class="studio__controls">
-              <p class="studio__label" id="swatch-label">Brand colour</p>
-              <div class="swatches" role="radiogroup" aria-labelledby="swatch-label" data-swatches></div>
-              <label class="custom">
-                <span class="custom__chip" data-custom-chip>
-                  <input type="color" value="#5e5ce6" data-custom aria-label="Custom colour" />
-                </span>
-                <span class="custom__text">
-                  <span>Custom</span>
-                  <code data-hex>#5E5CE6</code>
-                </span>
-              </label>
-              <p class="studio__hint">
-                Set it with <code>data-color</code> on the script tag, or at runtime with
-                <code>z2d("theme", {&nbsp;color&nbsp;})</code>.
-              </p>
-              <pre class="studio__snippet" aria-label="Snippet with your colour"><span class="t-tag">&lt;script</span> <span class="t-attr">src</span>=<span class="t-str">"https://cdn.z2d.dev/z2d.js"</span>
-  <span class="t-attr">data-project</span>=<span class="t-str">"acme"</span>
-  <span class="t-attr">data-color</span>=<span class="t-str" data-snippet-color>"#5e5ce6"</span> <span class="t-attr">async</span><span class="t-tag">&gt;&lt;/script&gt;</span></pre>
-            </div>
-
-            <div class="studio__preview">
-              <div class="window window--preview">
-                <div class="window__bar">
-                  <span class="window__lights" aria-hidden="true"><i></i><i></i><i></i></span>
-                  <span class="window__url">app.acme-analytics.com</span>
-                  <button class="replay" type="button" data-replay aria-label="Replay the invite">
-                    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5V5h2.5" /></svg>
-                    Replay
-                  </button>
-                </div>
-                <iframe
-                  class="preview-frame"
-                  title="Live preview of the z2d widget on an example product"
-                  data-preview
-                  loading="lazy"
-                ></iframe>
-              </div>
-              <p class="studio__status" data-status role="status">Loading the widget…</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- ───────────────────────── Install ───────────────────────── -->
       <section class="section" id="install">
         <div class="container install">
@@ -431,21 +250,6 @@
             <pre><span class="t-fn">z2d</span>(<span class="t-str">"show"</span>, { <span class="t-attr">study</span>: <span class="t-str">"new-reports"</span> });
 <span class="t-fn">z2d</span>(<span class="t-str">"identify"</span>, { <span class="t-attr">userId</span>, <span class="t-attr">plan</span>: <span class="t-str">"pro"</span> });</pre>
           </div>
-        </div>
-      </section>
-
-      <!-- ───────────────────────── CTA ───────────────────────── -->
-      <section class="cta" id="access">
-        <div class="container cta__inner reveal">
-          <span class="w-orb w-orb--xl cta__orb" aria-hidden="true"></span>
-          <h2 class="headline">Hear from your users<br />this week.</h2>
-          <p class="lede">We’re onboarding a small number of product teams. Tell us where to reach you.</p>
-          <form class="cta__form" data-cta novalidate>
-            <label class="sr-only" for="email">Work email</label>
-            <input id="email" type="email" name="email" placeholder="you@company.com" autocomplete="email" required />
-            <button class="btn btn--lg btn--primary" type="submit">Request access</button>
-          </form>
-          <p class="cta__done" data-cta-done hidden>Thanks. We’ll be in touch soon.</p>
         </div>
       </section>
     </main>

@@ -1,6 +1,5 @@
 import "./styles.css";
-import { onAccent } from "@z2d/design-system";
-import { mountPicker } from "./picker";
+import { mountTry } from "./picker";
 
 document.documentElement.classList.remove("no-js");
 
@@ -11,9 +10,9 @@ onScroll();
 window.addEventListener("scroll", onScroll, { passive: true });
 
 // ---------------------------------------------------------------- reveal on scroll
-const reveals = document.querySelectorAll<HTMLElement>(".reveal, .gap");
+const reveals = document.querySelectorAll<HTMLElement>(".reveal");
 // stagger siblings that reveal together
-document.querySelectorAll<HTMLElement>(".steps, .features, .hero__copy").forEach((group) => {
+document.querySelectorAll<HTMLElement>(".steps, .hero__copy").forEach((group) => {
   Array.from(group.querySelectorAll<HTMLElement>(":scope > .reveal, :scope > li")).forEach((el, i) =>
     el.style.setProperty("--delay", `${i * 80}ms`),
   );
@@ -52,29 +51,5 @@ copyBtn?.addEventListener("click", async () => {
   }, 1800);
 });
 
-// ---------------------------------------------------------------- dummy CTA
-const form = document.querySelector<HTMLFormElement>("[data-cta]");
-const done = document.querySelector<HTMLElement>("[data-cta-done]");
-form?.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const input = form.querySelector("input");
-  if (!input?.checkValidity()) {
-    form.classList.remove("is-invalid");
-    void form.offsetWidth; // restart the animation
-    form.classList.add("is-invalid");
-    input?.focus();
-    return;
-  }
-  form.hidden = true;
-  if (done) done.hidden = false;
-});
-
-// ---------------------------------------------------------------- brand colour
-// The page's own widget mockups re-theme via --z2d-accent; the live preview drives the real widget.
-mountPicker({
-  onChange(color) {
-    const root = document.documentElement.style;
-    root.setProperty("--z2d-accent", color);
-    root.setProperty("--z2d-w-on-accent", onAccent(color));
-  },
-});
+// ---------------------------------------------------------------- try it out
+mountTry();
