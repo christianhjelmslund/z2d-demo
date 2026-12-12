@@ -4,9 +4,10 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { cors } from "hono/cors";
 import { Readable } from "node:stream";
+import { randomBytes } from "node:crypto";
 import type { ProcessingQueue } from "./processor.js";
 import { ID_RE, SessionStore } from "./store.js";
-import type { Consent, Meta, SessionUpload, Study, StudyTask, TaskResultIn } from "./types.js";
+import type { Consent, Meta, Mode, SessionUpload, Study, StudyTask, TaskResultIn } from "./types.js";
 import { MOCK_VOICE, type VoiceMinter } from "./voice.js";
 
 export interface AppDeps {
@@ -77,8 +78,10 @@ export function createApp(deps: AppDeps) {
       createdAt: now,
       userAgent: c.req.header("user-agent"),
       origin: c.req.header("origin"),
-      pageUrl: typeof body.pageUrl === "string" ? body.pageUrl : c.req.header("referer"),
+      pageUrl: cleanUrl(typeof body.pageUrl === "string" ? body.pageUrl : c.req.header("referer")),
       consent,
+      mode: parseMode(body.mode),
+      profile: parseProfile(body.profile),
       voiceProvider: voice.provider,
     });
     log(`[api] session ${sessionId} started (${projectId}${studyId ? "/" + studyId : ""}, voice ${voice.provider})`);
@@ -113,6 +116,11 @@ export function createApp(deps: AppDeps) {
     const id = requireId(c.req.param("id"), "session id");
     const meta = await store.getMeta(id);
     if (!meta) throw new HttpError(404, `Unknown session ${id}. Start it with POST /v1/sessions first.`);
+    if (meta.status !== "started") {
+      // Raw files are purged after processing; audio that arrives after the result is not kept.
+      log(`[api] ${id}: audio after finalize discarded`);
+      return c.body(null, 204);
+    }
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     if (bytes.byteLength > MAX_AUDIO) throw new HttpError(413, "Audio is larger than 50 MB.");
     if (!bytes.byteLength) throw new HttpError(400, "Empty audio body.");
@@ -147,6 +155,40 @@ export function createApp(deps: AppDeps) {
     if (!audio) throw new HttpError(404, `No audio for session ${id}.`);
     const stream = Readable.toWeb(store.audioStream(audio.path)) as ReadableStream;
     return new Response(stream, { headers: { "content-type": audio.type, "content-length": String(audio.size) } });
+  });
+
+  app.post("/v1/projects", async (c) => {
+    const body = await readJson<Record<string, unknown>>(c);
+    const feature = str(body.feature, "feature", 100, true)!;
+    const mode = parseMode(body.mode) ?? "voice";
+    if (body.mode !== undefined && parseMode(body.mode) === undefined) throw new HttpError(400, 'mode must be "voice" or "clicks".');
+    const ask = body.ask === undefined ? [] : body.ask;
+    if (!Array.isArray(ask) || ask.length > 10 || ask.some((a) => typeof a !== "string" || !/^[a-z][a-z0-9_-]{0,30}$/i.test(a))) {
+      throw new HttpError(400, "ask must be a list of up to 10 short field names, e.g. [\"age\", \"role\"].");
+    }
+    const color = str(body.color, "color", 32);
+    if (color && !/^#[0-9a-f]{3,8}$/i.test(color)) throw new HttpError(400, "color must be a hex colour like #5b5bd6.");
+    if (!Array.isArray(body.tasks) || body.tasks.length < 1 || body.tasks.length > 10) {
+      throw new HttpError(400, "tasks must be a list of 1 to 10 { prompt } objects.");
+    }
+    const tasks = body.tasks.map((t: unknown, i: number) => ({
+      id: `t${i + 1}`,
+      prompt: str((t as Record<string, unknown> | null)?.prompt, `tasks[${i}].prompt`, 300, true)!,
+    }));
+    const projectId = `p_${randomBytes(5).toString("hex")}`;
+    const studyId = `st_${Date.now().toString(36)}`;
+    await store.writeProjectStudy(projectId, {
+      studyId,
+      feature,
+      mode,
+      ask: ask as string[],
+      reward: str(body.reward, "reward", 60),
+      color,
+      createdAt: Date.now(),
+      tasks,
+    });
+    log(`[api] project ${projectId} created (${feature}, ${mode}, ${tasks.length} tasks)`);
+    return c.json({ projectId, studyId }, 201);
   });
 
   app.get("/v1/projects/:projectId/study", async (c) => {
@@ -200,8 +242,10 @@ export async function finalizeSession(
     startedAt: num(body.startedAt),
     durationMs: num(body.durationMs),
     finished: opts.abandoned ? false : body.finished === true,
-    pageUrl: typeof body.pageUrl === "string" && body.pageUrl ? body.pageUrl : undefined,
+    pageUrl: cleanUrl(typeof body.pageUrl === "string" && body.pageUrl ? body.pageUrl : undefined),
     abandoned: opts.abandoned,
+    mode: existing?.mode ?? parseMode((body as Record<string, unknown>).mode),
+    profile: existing?.profile ?? parseProfile((body as Record<string, unknown>).profile),
     userAgent: existing?.userAgent ?? opts.userAgent,
     consent: existing?.consent ?? { given: true, at: now },
   });
@@ -287,6 +331,40 @@ function parseConsent(v: unknown, now: number): Consent {
     };
   }
   return { given: true, at: now };
+}
+
+function str(v: unknown, field: string, max: number, required = false): string | undefined {
+  if (v === undefined || v === null || v === "") {
+    if (required) throw new HttpError(400, `${field} is required.`);
+    return undefined;
+  }
+  if (typeof v !== "string" || !v.trim() || v.length > max) throw new HttpError(400, `${field} must be text of at most ${max} characters.`);
+  return v.trim();
+}
+
+function parseMode(v: unknown): Mode | undefined {
+  return v === "voice" || v === "clicks" ? v : undefined;
+}
+
+/** Up to 10 short string answers; anything else is dropped. */
+function parseProfile(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v).slice(0, 10)) {
+    if (/^[a-z][a-z0-9_-]{0,30}$/i.test(k) && typeof val === "string" && val.trim()) out[k] = val.trim().slice(0, 80);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Drop query and fragment: they can carry personal data. */
+function cleanUrl(u: string | undefined): string | undefined {
+  if (!u) return undefined;
+  try {
+    const url = new URL(u);
+    return url.origin + url.pathname;
+  } catch {
+    return undefined;
+  }
 }
 
 function arr<T>(v: unknown): T[] {

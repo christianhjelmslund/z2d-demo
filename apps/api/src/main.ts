@@ -7,7 +7,7 @@ import { createApp, sweepAbandoned } from "./app.js";
 import { MultiNotifier, OutboxNotifier, WebhookNotifier, type Notifier } from "./notifier.js";
 import { InProcessQueue, Processor } from "./processor.js";
 import { SessionStore } from "./store.js";
-import { AnthropicSummarizer, MockSummarizer, type Summarizer } from "./summarizer.js";
+import { MockSummarizer, type Summarizer } from "./summarizer.js";
 import { OpenAIRealtimeMinter, type VoiceMinter } from "./voice.js";
 
 const env = process.env;
@@ -19,9 +19,8 @@ const abandonAfterMs = Number(env.Z2D_ABANDON_AFTER_MS ?? 10 * 60_000);
 const store = new SessionStore(dataDir);
 await store.init();
 
-const summarizer: Summarizer = env.ANTHROPIC_API_KEY
-  ? new AnthropicSummarizer(env.ANTHROPIC_API_KEY, env.Z2D_SUMMARY_MODEL || undefined)
-  : new MockSummarizer();
+// Mock only until the local-vs-cloud model decision is made.
+const summarizer: Summarizer = new MockSummarizer();
 
 const notifiers: Notifier[] = [new OutboxNotifier(store)];
 if (env.Z2D_WEBHOOK_URL) notifiers.push(new WebhookNotifier(env.Z2D_WEBHOOK_URL));

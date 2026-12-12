@@ -75,6 +75,8 @@ export interface Consent {
   text?: string;
 }
 
+export type Mode = "voice" | "clicks";
+
 export type SessionStatus = "started" | "finalized" | "processed" | "failed";
 
 export interface Meta {
@@ -92,6 +94,12 @@ export interface Meta {
   origin?: string;
   pageUrl?: string;
   consent?: Consent;
+  /** "voice" (default) or "clicks" */
+  mode?: Mode;
+  /** answers to the project's `ask` questions, e.g. { age: "25-34", role: "PM" } */
+  profile?: Record<string, string>;
+  /** raw files removed after processing */
+  purgedAt?: number;
   voiceProvider?: string;
   provider?: string;
   startedAt?: number;

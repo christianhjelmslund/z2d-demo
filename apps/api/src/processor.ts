@@ -102,7 +102,15 @@ export class Processor {
         ...summary,
       };
       await this.store.writeJson(id, "result.json", result);
-      await this.store.updateMeta(id, { projectId: meta.projectId, status: "processed", processedAt: result.processedAt, error: null });
+      // Privacy: raw recordings and logs go as soon as the result exists.
+      await this.store.purgeRaw(id);
+      await this.store.updateMeta(id, {
+        projectId: meta.projectId,
+        status: "processed",
+        processedAt: result.processedAt,
+        purgedAt: Date.now(),
+        error: null,
+      });
 
       const n: Notification = {
         event: "session.processed",

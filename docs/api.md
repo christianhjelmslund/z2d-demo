@@ -23,7 +23,42 @@ All bodies are JSON unless noted. Errors are `{ "error": "<human readable>" }`
 with a 4xx/5xx status. Ids (`sessionId`, `projectId`) must match
 `[A-Za-z0-9_-]{1,80}`.
 
+## Privacy: what is kept
+
+Raw recordings are deleted right after processing. As soon as `result.json`
+is written, every other file in `data/sessions/<id>/` is removed (audio,
+transcript, interaction log, signals, tasks, checkpoint, study copy). What
+remains:
+
+- `meta.json`: ids, status, timestamps, user agent, origin, page URL without
+  query or fragment, consent, `mode`, `profile` (the short answers to `ask`),
+  duration and flags. No transcript, no audio, no interaction log.
+- `result.json`: aggregates (per-task outcome, ease, clicks, pages, idle time,
+  signal texts), up to 3 user quotes of at most 160 characters each, and a
+  summary. Never the full transcript or any agent line.
+- `data/outbox/<id>.json`: the notification, i.e. the same `result.json`.
+
+Audio posted after `/result` is accepted (`204`) and discarded. Upload audio
+*before* the result if it should exist at all until processing.
+
 ## Endpoints
+
+### `POST /v1/projects` — create a project (landing page "Try it out")
+
+```jsonc
+{
+  "feature": "Reports",                 // required, ≤100 chars
+  "mode": "voice" | "clicks",           // default "voice"
+  "ask": ["age", "role"],               // optional, ≤10 short field names
+  "reward": "€20 credit",               // optional
+  "color": "#5b5bd6",                   // optional hex
+  "tasks": [ { "prompt": "Find last month's report" } ]   // 1..10, ≤300 chars each
+}
+```
+
+Response `201` `{ "projectId": "p_1a2b3c4d5e", "studyId": "st_m4k2x9" }`.
+Stored as `data/projects/<projectId>/study.json` with task ids `t1`, `t2`, …,
+served by `GET /v1/projects/:projectId/study`. `400` with `{ error }` on bad input.
 
 ### `POST /v1/sessions` — start a session
 
@@ -45,7 +80,9 @@ Request:
   ],
   "reward": "€20 credit",         // optional
   "pageUrl": "https://app.acme.com/reports",  // optional, also taken from Referer
-  "consent": { "given": true, "at": 1765540000000, "text": "..." }  // optional; default: given now
+  "consent": { "given": true, "at": 1765540000000, "text": "..." },  // optional; default: given now
+  "mode": "voice" | "clicks",          // optional, stored in meta
+  "profile": { "age": "25-34", "role": "PM" }  // optional answers to the project's ask; ≤10 keys, values ≤80 chars
 }
 ```
 
@@ -103,7 +140,8 @@ Stored as `audio.webm` (or `audio.mp4`). Add `?append=1` to append a chunk
 instead of replacing: MediaRecorder timeslice chunks concatenate into one
 valid file, so the engine can stream chunks during the session. Response `204`.
 
-Audio may arrive before or after `/result`; it does not trigger processing.
+Send audio before `/result`: once a session is finalised, audio is discarded
+(`204`). It does not trigger processing and is deleted after processing.
 
 ### `POST /v1/sessions/:id/result` — finalise
 
@@ -140,7 +178,8 @@ until processed). `404` if unknown.
 
 ### `GET /v1/sessions/:id/audio`
 
-Streams the recording for the replay player. `404` if none.
+Streams the recording while it still exists (before processing). `404` after
+processing, since raw audio is deleted then.
 
 ### `GET /v1/projects/:projectId/sessions`
 
@@ -168,7 +207,7 @@ Pass `studyId` and `tasks` (with `success`) straight into `POST /v1/sessions`.
 
 ### `GET /health`
 
-`{ "ok": true, "voice": "openai-realtime" | "mock", "summarizer": "mock" | "anthropic", "notifier": ["outbox", "webhook"?] }`.
+`{ "ok": true, "voice": "openai-realtime" | "mock", "summarizer": "mock", "notifier": ["outbox", "webhook"?] }`.
 
 ## Success checks (false success)
 
@@ -190,15 +229,15 @@ Without a `success` check a *Complete* is reported as `completed` with
 apps/api/data/                      # Z2D_DATA_DIR; gitignored
   projects/<projectId>/study.json   # study config (GET /v1/projects/:pid/study); demo seeded
   sessions/<sessionId>/
-    meta.json          # Meta, below
-    study.json         # tasks/reward as sent to POST /v1/sessions
-    checkpoint.json    # latest checkpoint (optional)
-    transcript.json    # TranscriptEntry[]
-    interactions.json  # Interaction[]
-    signals.json       # Signal[]
-    tasks.json         # TaskResult[] joined with the task prompt
-    audio.webm         # user's mic (or audio.mp4)
-    result.json        # Result, written by processing
+    meta.json          # Meta, below                          (kept)
+    result.json        # Result, written by processing        (kept)
+    study.json         # tasks/reward as sent to POST /v1/sessions   ┐
+    checkpoint.json    # latest checkpoint (optional)                │ raw: deleted
+    transcript.json    # TranscriptEntry[]                           │ right after
+    interactions.json  # Interaction[]                               │ result.json
+    signals.json       # Signal[]                                    │ is written
+    tasks.json         # TaskResult[] joined with the task prompt    │
+    audio.webm         # user's mic (or audio.mp4)                   ┘
   outbox/<sessionId>.json   # what the mock notifier "sent" to the company
 ```
 
@@ -211,6 +250,7 @@ apps/api/data/                      # Z2D_DATA_DIR; gitignored
   "createdAt": 1765540000000, "updatedAt": ..., "finalizedAt": ..., "processedAt": ...,
   "userAgent": "Mozilla/5.0 ...", "origin": "https://app.acme.com", "pageUrl": "...",
   "consent": { "given": true, "at": 1765540000000 },
+  "mode": "voice", "profile": { "age": "25-34", "role": "PM" }, "purgedAt": 1765540200001,
   "voiceProvider": "openai-realtime", "provider": "openai-realtime",
   "startedAt": 1765540000000, "durationMs": 184000, "finished": true,
   "abandoned": false, "hasAudio": true, "error": null
@@ -253,7 +293,7 @@ Notification payload (outbox file and webhook body):
 | --- | --- | --- |
 | database | folder under `data/` | — |
 | processing queue | in-process, serial | (pluggable `ProcessingQueue`) |
-| summary + quotes | deterministic `MockSummarizer` | `ANTHROPIC_API_KEY` → Claude (`Z2D_SUMMARY_MODEL`) |
+| summary + quotes | deterministic `MockSummarizer` | none yet: no external AI call (local vs cloud model undecided) |
 | notify company | `data/outbox/<id>.json` + log line | `Z2D_WEBHOOK_URL` → also POSTs the payload |
 | voice token | `provider: "mock"` / `501` | `OPENAI_API_KEY` → OpenAI Realtime ephemeral key (`Z2D_REALTIME_MODEL`, `Z2D_REALTIME_VOICE`) |
 

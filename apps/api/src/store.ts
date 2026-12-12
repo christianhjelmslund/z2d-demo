@@ -3,7 +3,7 @@
 // half a file. Good enough for a mock; swap for a real store behind the same
 // methods later.
 
-import { mkdir, readFile, readdir, rename, writeFile, appendFile, stat } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, writeFile, appendFile, stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -13,8 +13,15 @@ export interface ProjectStudy {
   studyId: string;
   reward?: string;
   feature?: string;
+  mode?: "voice" | "clicks";
+  ask?: string[];
+  color?: string;
+  createdAt?: number;
   tasks: StudyTask[];
 }
+
+/** Everything in a session folder except these two is raw and deleted after processing. */
+export const KEEP_FILES = ["meta.json", "result.json"] as const;
 
 /** Seeded on start for project "demo" if missing. */
 export const DEMO_STUDY: ProjectStudy = {
@@ -49,6 +56,21 @@ export class SessionStore {
       await mkdir(dirname(demo), { recursive: true });
       await writeAtomic(demo, JSON.stringify(DEMO_STUDY, null, 2) + "\n");
     }
+  }
+
+  async writeProjectStudy(projectId: string, study: ProjectStudy): Promise<void> {
+    const dir = join(this.dataDir, "projects", this.checkId(projectId));
+    await mkdir(dir, { recursive: true });
+    await writeAtomic(join(dir, "study.json"), JSON.stringify(study, null, 2) + "\n");
+  }
+
+  /** Deletes raw session files (audio, transcript, interactions, ...). Keeps meta.json and result.json. */
+  async purgeRaw(id: string): Promise<string[]> {
+    const dir = this.dir(id);
+    const names = await readdir(dir).catch(() => [] as string[]);
+    const raw = names.filter((n) => !(KEEP_FILES as readonly string[]).includes(n));
+    await Promise.all(raw.map((n) => rm(join(dir, n), { force: true, recursive: true })));
+    return raw;
   }
 
   /** data/projects/<projectId>/study.json, or null. */

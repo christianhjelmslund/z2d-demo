@@ -60,7 +60,7 @@ function upload(sessionId: string) {
     startedAt: 1_765_540_000_000,
     durationMs: 200_000,
     finished: true,
-    pageUrl: "http://localhost/reports",
+    pageUrl: "http://localhost/reports?token=secret",
     transcript: [
       { speaker: "agent", text: "How do you usually share reports?", at: 2000, final: true },
       { speaker: "user", text: "Honestly I never found where export lives, I expected it under the share menu.", at: 5000, final: true },
@@ -89,7 +89,10 @@ describe("ingest → process → result", () => {
   it("stores the session folder, writes result.json and an outbox entry", async () => {
     const app = makeApp();
 
-    const start = await app.request("/v1/sessions", json(study));
+    const start = await app.request(
+      "/v1/sessions",
+      json({ ...study, mode: "voice", profile: { age: "25-34", role: "PM" }, pageUrl: "https://app.test/reports?email=a@b.c" }),
+    );
     expect(start.status).toBe(201);
     const { sessionId, voice } = (await start.json()) as { sessionId: string; voice: { provider: string } };
     expect(sessionId).toMatch(/^s_/);
@@ -111,16 +114,14 @@ describe("ingest → process → result", () => {
     expect(fin.status).toBe(202);
     await queue.idle();
 
+    // Privacy: raw files are gone once the result exists.
     const dir = join(dataDir, "sessions", sessionId);
-    expect((await readdir(dir)).sort()).toEqual(
-      ["audio.webm", "interactions.json", "meta.json", "result.json", "signals.json", "study.json", "tasks.json", "transcript.json"].sort(),
-    );
-    expect([...(await readFile(join(dir, "audio.webm")))]).toEqual([1, 2, 3, 4, 5]);
-
-    const tasksFile = JSON.parse(await readFile(join(dir, "tasks.json"), "utf8"));
-    expect(tasksFile[0]).toMatchObject({ taskId: "export", prompt: "Export last month as CSV", outcome: "completed" });
+    expect((await readdir(dir)).sort()).toEqual(["meta.json", "result.json"]);
+    expect((await app.request(`/v1/sessions/${sessionId}/audio`)).status).toBe(404);
 
     const result = JSON.parse(await readFile(join(dir, "result.json"), "utf8")) as Result;
+    expect(JSON.stringify(result)).not.toContain("How do you usually share reports?"); // no agent lines / transcript
+    expect(result.tasks[0].prompt).toBe("Export last month as CSV");
     expect(result.tasks.map((t) => [t.taskId, t.outcome, t.verified])).toEqual([
       ["export", "false-success", false],
       ["share", "stuck", null],
@@ -146,7 +147,16 @@ describe("ingest → process → result", () => {
 
     const got = await app.request(`/v1/sessions/${sessionId}`);
     const { meta, result: r2 } = (await got.json()) as { meta: Record<string, unknown>; result: Result };
-    expect(meta).toMatchObject({ status: "processed", projectId: "acme", userAgent: "vitest", hasAudio: true, finished: true });
+    expect(meta).toMatchObject({
+      status: "processed",
+      projectId: "acme",
+      userAgent: "vitest",
+      finished: true,
+      mode: "voice",
+      profile: { age: "25-34", role: "PM" },
+      pageUrl: "http://localhost/reports", // result overrides start; query always stripped
+    });
+    expect(meta.purgedAt).toBeTypeOf("number");
     expect(meta.consent).toMatchObject({ given: true });
     expect(r2.sessionId).toBe(sessionId);
 
@@ -155,21 +165,30 @@ describe("ingest → process → result", () => {
     const other = await app.request("/v1/projects/other/sessions");
     expect(((await other.json()) as { sessions: unknown[] }).sessions).toHaveLength(0);
 
-    const audioGet = await app.request(`/v1/sessions/${sessionId}/audio`);
-    expect(audioGet.headers.get("content-type")).toBe("audio/webm");
-    expect([...new Uint8Array(await audioGet.arrayBuffer())]).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it("mock summarizer is deterministic", async () => {
+  it("discards audio that arrives after the result", async () => {
     const app = makeApp();
     const { sessionId } = (await (await app.request("/v1/sessions", json(study))).json()) as { sessionId: string };
     await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
     await queue.idle();
-    const a = (await store.readJson<Result>(sessionId, "result.json"))!;
-    await app.request(`/v1/sessions/${sessionId}/result`, json(upload(sessionId)));
-    await queue.idle();
-    const b = (await store.readJson<Result>(sessionId, "result.json"))!;
-    expect({ ...b, processedAt: 0 }).toEqual({ ...a, processedAt: 0 });
+    const late = await app.request(`/v1/sessions/${sessionId}/audio`, { method: "POST", headers: { "content-type": "audio/webm" }, body: new Uint8Array([9]) });
+    expect(late.status).toBe(204);
+    expect((await readdir(join(dataDir, "sessions", sessionId))).sort()).toEqual(["meta.json", "result.json"]);
+  });
+
+  it("creates a project whose study the widget can fetch", async () => {
+    const app = makeApp();
+    const res = await app.request(
+      "/v1/projects",
+      json({ feature: "Reports", mode: "clicks", ask: ["age", "role"], reward: "€10", color: "#5b5bd6", tasks: [{ prompt: "Find a report" }, { prompt: "Export it" }] }),
+    );
+    expect(res.status).toBe(201);
+    const { projectId, studyId } = (await res.json()) as { projectId: string; studyId: string };
+    const got = (await (await app.request(`/v1/projects/${projectId}/study`)).json()) as Record<string, unknown>;
+    expect(got).toMatchObject({ studyId, feature: "Reports", mode: "clicks", ask: ["age", "role"], reward: "€10", tasks: [{ id: "t1", prompt: "Find a report" }, { id: "t2", prompt: "Export it" }] });
+    expect((await app.request("/v1/projects", json({ feature: "X", tasks: [] }))).status).toBe(400);
+    expect((await app.request("/v1/projects", json({ feature: "X", mode: "video", tasks: [{ prompt: "a" }] }))).status).toBe(400);
   });
 
   it("finalises an abandoned session from its last checkpoint (sendBeacon text/plain)", async () => {
