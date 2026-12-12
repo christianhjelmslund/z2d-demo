@@ -1,7 +1,6 @@
 import "./styles.css";
 import { mountTry } from "./picker";
 import { mountLogos } from "./logos";
-import { mountSetup } from "./setup";
 
 // nav hairline once scrolled
 const nav = document.querySelector<HTMLElement>("[data-nav]");
@@ -23,7 +22,7 @@ const io = new IntersectionObserver(
   { rootMargin: "0px 0px -10% 0px", threshold: 0.1 },
 );
 reveals.forEach((el) => io.observe(el));
+document.documentElement.classList.add("js-reveal");
 
 mountTry();
 mountLogos();
-mountSetup();

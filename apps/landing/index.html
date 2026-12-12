@@ -25,7 +25,12 @@
           <span class="brand__orb" aria-hidden="true"></span>
           <span class="brand__word">z2d</span>
         </a>
-        <button class="btn btn--sm btn--primary" type="button" data-try>Try it out</button>
+        <nav class="nav__links" aria-label="Sections">
+          <a href="#where">Where it fits</a>
+          <a href="#why">Why</a>
+          <a href="#privacy">Privacy</a>
+        </nav>
+        <a class="btn btn--sm btn--primary" href="#try">Try it out</a>
       </div>
     </header>
 
@@ -43,10 +48,8 @@
             z2d is in between: short AI voice chats with real users, inside your product.
           </p>
           <div class="hero__actions reveal">
-            <button class="btn btn--lg btn--primary" type="button" data-try>Try it out</button>
-            <div class="swatches" role="radiogroup" aria-label="Widget colour" data-swatches></div>
+            <a class="btn btn--lg btn--primary" href="#try">Try it out</a>
           </div>
-          <p class="hero__hint reveal" data-status>Opens a real z2d invite on this page.</p>
         </div>
       </section>
 
@@ -103,50 +106,73 @@
           </div>
         </div>
       </section>
-      <!-- ───────────────────────── For you ───────────────────────── -->
-      <section class="section" id="you">
+      <!-- ───────────────────────── Try it out: snippet generator ───────────────────────── -->
+      <section class="section" id="try">
         <div class="container">
           <header class="section__head reveal">
-            <h2 class="headline">How it works for you.</h2>
-            <p class="lede">You decide what the widget asks for. Every choice is a trade-off between depth and how many people say yes.</p>
+            <h2 class="headline">Try it out.</h2>
+            <p class="lede">Set up a study, get your snippet, and click through the invite your users would see.</p>
           </header>
 
-          <form class="setup reveal" data-setup>
-            <div class="setup__opts">
-              <label class="opt">
-                <input type="checkbox" name="voice" checked />
-                <span class="opt__body">
-                  <b>Voice conversation</b>
-                  <span>The richest answers: people explain in their own words. Asking for the microphone means about a third fewer people take part.</span>
-                </span>
+          <div class="setup reveal">
+            <form class="setup__opts" data-gen novalidate>
+              <label class="field">
+                <span class="field__label">Feature</span>
+                <input name="feature" type="text" placeholder="the new reports page" required />
               </label>
-              <label class="opt">
-                <input type="checkbox" name="clicks" checked />
-                <span class="opt__body">
-                  <b>Track clicks</b>
-                  <span>Lets z2d check whether a task was really done. Only clicks and page changes, never what people type.</span>
-                </span>
-              </label>
-              <fieldset class="opt opt--group">
-                <legend class="opt__body"><b>Ask a few questions first</b><span>Helps you segment results. Each one adds a few seconds.</span></legend>
+
+              <div class="field">
+                <span class="field__label">Tasks</span>
+                <ol class="tasks" data-tasks></ol>
+                <button class="link" type="button" data-add-task>+ Add a task</button>
+              </div>
+
+              <fieldset class="field">
+                <legend class="field__label">Mode</legend>
+                <label class="opt">
+                  <input type="radio" name="mode" value="voice" checked />
+                  <span class="opt__body"><b>Voice and clicks</b><span>Richest insight. Asking for the mic costs about a third of participants.</span></span>
+                </label>
+                <label class="opt">
+                  <input type="radio" name="mode" value="clicks" />
+                  <span class="opt__body"><b>Clicks only</b><span>No mic prompt, so more people say yes. No spoken reasons.</span></span>
+                </label>
+              </fieldset>
+
+              <fieldset class="field">
+                <legend class="field__label">Profile questions <span>Each extra question costs some completions.</span></legend>
                 <div class="chips">
-                  <label><input type="checkbox" name="q" value="age" /><span>Age range</span></label>
-                  <label><input type="checkbox" name="q" value="role" checked /><span>Role</span></label>
-                  <label><input type="checkbox" name="q" value="usage" /><span>How often they use it</span></label>
+                  <label><input type="checkbox" name="ask" value="age" /><span>Age</span></label>
+                  <label><input type="checkbox" name="ask" value="role" /><span>Role</span></label>
                 </div>
               </fieldset>
-            </div>
+
+              <label class="field">
+                <span class="field__label">Reward <span>Optional</span></span>
+                <input name="reward" type="text" placeholder="€20 credit" />
+              </label>
+
+              <div class="field">
+                <span class="field__label">Colour</span>
+                <div class="swatches" role="radiogroup" aria-label="Widget colour" data-swatches></div>
+              </div>
+
+              <button class="btn btn--lg btn--primary" type="submit" data-generate>Generate snippet</button>
+            </form>
 
             <aside class="setup__sum" aria-live="polite">
-              <p class="setup__kicker">Your users will be asked to</p>
-              <ul class="setup__list" data-sum></ul>
-              <div class="meter">
-                <div class="meter__head"><span>Expected participation</span><b data-meter-label></b></div>
-                <div class="meter__track"><span data-meter></span></div>
-                <p class="meter__note">Compared with typed answers.</p>
+              <p class="setup__kicker">Your snippet</p>
+              <div class="code">
+                <div class="code__bar">
+                  <span>Paste before &lt;/body&gt;</span>
+                  <button class="code__copy" type="button" data-copy disabled>Copy</button>
+                </div>
+                <pre data-snippet>Fill in the form and press Generate.</pre>
               </div>
+              <p class="setup__note" data-note></p>
+              <button class="btn btn--primary" type="button" data-open hidden>Open the invite</button>
             </aside>
-          </form>
+          </div>
         </div>
       </section>
 
@@ -159,9 +185,11 @@
           </header>
           <ul class="facts reveal">
             <li>
+              <!-- TODO(privacy): stronger claim pending the user's decision, e.g. "A local AI model:
+                   nothing is sent to Anthropic, OpenAI, Google or Meta". Only once it's true in code. -->
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M9 9h6v6H9z" /></svg>
-              <h3>A local AI model</h3>
-              <p>Conversations are processed by a model we run ourselves. Nothing is sent to Anthropic, OpenAI, Google or Meta.</p>
+              <h3>Processed by AI</h3>
+              <p>An AI model turns each session into anonymous findings about the product.</p>
             </li>
             <li>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" /></svg>
@@ -171,7 +199,7 @@
             <li>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" /><path d="M3 3l18 18" /></svg>
               <h3>Anonymous</h3>
-              <p>No names, no emails, no accounts. Answers can’t be traced back to a person.</p>
+              <p>No names, no emails, no accounts.</p>
             </li>
             <li>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
