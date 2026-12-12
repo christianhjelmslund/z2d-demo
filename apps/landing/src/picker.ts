@@ -19,6 +19,7 @@ interface Study {
   reward?: string;
   color: string;
   tasks: { prompt: string }[];
+  notifyUrl?: string;
 }
 
 const $ = <T extends Element>(sel: string) => document.querySelector<T>(sel);
@@ -130,6 +131,9 @@ export function mountTry(): void {
       reward = data.get("rewardType") === "credits" ? `${reward} credits` : "$" + reward;
       if (rewardInput) rewardInput.value = reward;
     }
+    const notifyUrl = String(data.get("notifyUrl") ?? "").trim();
+    const notifyInput = form.querySelector<HTMLInputElement>("[name=notifyUrl]");
+    if (notifyUrl && !/^https?:\/\//.test(notifyUrl)) return void notifyInput?.focus();
     const study: Study = {
       feature,
       mode: data.get("mode") === "clicks" ? "clicks" : "voice",
@@ -137,6 +141,7 @@ export function mountTry(): void {
       ...(reward ? { reward } : {}),
       color,
       tasks: taskList.map((prompt) => ({ prompt })),
+      ...(notifyUrl ? { notifyUrl } : {}),
     };
 
     if (submit) submit.disabled = true;

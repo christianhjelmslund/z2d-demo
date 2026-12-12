@@ -158,6 +158,12 @@
                 <input name="reward" type="text" value="$50" aria-label="Reward" maxlength="40" />
               </fieldset>
 
+              <label class="field">
+                <span class="field__label">Send results to <span>Optional · webhook URL</span></span>
+                <input name="notifyUrl" type="url" placeholder="https://hooks.slack.com/services/…" autocomplete="off" />
+                <span class="field__hint">e.g. a Slack incoming webhook. Each finished session posts a summary.</span>
+              </label>
+
               <div class="field">
                 <span class="field__label">Colour</span>
                 <div class="swatches" role="radiogroup" aria-label="Widget colour" data-swatches></div>

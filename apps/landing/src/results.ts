@@ -78,12 +78,13 @@ function render(sessions: Session[]): void {
     if (seen.get(id) === html) continue;
     const existing = feed.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
     if (existing) {
-      existing.innerHTML = html;
+      existing.querySelector(".card__body")!.innerHTML = html;
     } else {
       const li = document.createElement("li");
       li.className = "card is-new";
       li.dataset.id = id;
-      li.innerHTML = html;
+      li.innerHTML = `<div class="card__body">${html}</div>`;
+      li.appendChild(rawToggle(id));
       feed.prepend(li);
       requestAnimationFrame(() => requestAnimationFrame(() => li.classList.remove("is-new")));
     }
@@ -120,6 +121,79 @@ function card(s: Session): string {
     </div>
     ${rows ? `<ol class="tasks-out">${rows}</ol>` : ""}
     ${summary ? `<p class="summary">${esc(summary)}</p>` : ""}`;
+}
+
+// ---------------------------------------------------------------- raw data (GET /v1/sessions/:id/raw)
+interface Interaction {
+  type: string;
+  at: number;
+  target?: string;
+  path?: string;
+}
+interface Line {
+  speaker: string;
+  text: string;
+  at: number;
+}
+interface Raw {
+  interactions?: Interaction[];
+  transcript?: Line[];
+  [k: string]: unknown;
+}
+
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+
+function rawToggle(id: string): HTMLElement {
+  const d = document.createElement("details");
+  d.className = "raw";
+  d.innerHTML = `<summary>Raw data</summary><div class="raw__body"><p class="raw__muted">Loading…</p></div>`;
+  let loaded = false;
+  d.addEventListener("toggle", async () => {
+    if (!d.open || loaded) return;
+    loaded = true;
+    const body = d.querySelector<HTMLElement>(".raw__body")!;
+    try {
+      const res = await fetch(`${API_URL}/v1/sessions/${encodeURIComponent(id)}/raw`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw = (await res.json()) as Raw;
+      body.innerHTML = rawHtml(raw);
+      body.querySelector("[data-download]")?.addEventListener("click", () => download(id, raw));
+    } catch (err) {
+      loaded = false;
+      body.innerHTML = `<p class="raw__muted">Couldn’t load raw data (${esc(String((err as Error).message ?? err))}). Close and open to retry.</p>`;
+    }
+  });
+  return d;
+}
+
+function rawHtml(raw: Raw): string {
+  const ix = raw.interactions ?? [];
+  const tx = (raw.transcript ?? []).filter((l) => l.text);
+  const rows = ix
+    .map(
+      (i) =>
+        `<li><time>${secs(i.at)}</time><span class="raw__type raw__type--${esc(i.type)}">${esc(i.type)}</span><span class="raw__target">${esc(i.target ?? "")}</span><span class="raw__path">${esc(i.path ?? "")}</span></li>`,
+    )
+    .join("");
+  const lines = tx
+    .map((l) => `<li><time>${secs(l.at)}</time><b>${l.speaker === "agent" ? "Interviewer" : "User"}</b><span>${esc(l.text)}</span></li>`)
+    .join("");
+  return `
+    <div class="raw__bar">
+      <span>${ix.length} interaction${ix.length === 1 ? "" : "s"}${tx.length ? ` · ${tx.length} transcript line${tx.length === 1 ? "" : "s"}` : ""}</span>
+      <button class="code__copy raw__dl" type="button" data-download>Download JSON</button>
+    </div>
+    ${rows ? `<ol class="raw__timeline">${rows}</ol>` : `<p class="raw__muted">No interactions recorded.</p>`}
+    ${lines ? `<p class="raw__h">Transcript</p><ol class="raw__transcript">${lines}</ol>` : ""}`;
+}
+
+function download(id: string, raw: Raw): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(raw, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `bolo-session-${id}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function setLive(text: string, kind: "live" | "warn"): void {
