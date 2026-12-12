@@ -1,22 +1,87 @@
-import { defineConfig } from "vite";
+import { defineConfig, build, type Plugin } from "vite";
 import { resolve } from "node:path";
+import { readdirSync } from "node:fs";
+import { buildTokenCss } from "./src/ui/tokens";
+import { BASE_CSS } from "./src/ui/styles";
+import { ORB_CSS } from "./src/ui/orb";
+import { PANEL_CSS } from "./src/ui/panel/styles";
+
+// Design tokens → one `:host { … }` rule, only the variables our styles use.
+const TOKEN_CSS = JSON.stringify(buildTokenCss([BASE_CSS, ORB_CSS, PANEL_CSS]));
 
 const entry = resolve(__dirname, "src/index.ts");
+const sessionEntry = resolve(__dirname, "src/ui/panel/entry.ts");
+const outDir = resolve(__dirname, "dist");
 
-// Build: one self-contained IIFE, dist/z2d.js, the file customers load via a <script> tag.
+/** Every source file, so `vite build --watch` also rebuilds the session chunk. */
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? sources(resolve(dir, d.name)) : /\.ts$/.test(d.name) ? [resolve(dir, d.name)] : [],
+  );
+}
+
+/** Minified JS only keeps newlines inside template literals (our CSS/HTML): drop their indentation. */
+const squeeze = (): Plugin => ({
+  name: "z2d-squeeze-templates",
+  apply: "build",
+  renderChunk: (code) => ({ code: code.replace(/\n[ \t]+/g, "\n"), map: null }),
+});
+
+/**
+ * The session chunk (panel UI + session engine) is a second IIFE,
+ * dist/z2d-session.js, that the loader injects after the person clicks Start.
+ * IIFE can't code-split, so it's built separately, right after the loader.
+ */
+function sessionChunk(): Plugin {
+  let out = outDir;
+  return {
+    name: "z2d-session-chunk",
+    apply: "build",
+    configResolved(c) {
+      out = c.build.outDir;
+    },
+    buildStart() {
+      for (const f of sources(resolve(__dirname, "src"))) this.addWatchFile(f);
+      for (const f of sources(resolve(__dirname, "../design-system")).filter((f) => !f.includes("node_modules"))) this.addWatchFile(f);
+    },
+    async writeBundle() {
+      await build({
+        configFile: false,
+        logLevel: "warn",
+        define: { __Z2D_DEV_CHUNK__: '""', __Z2D_TOKEN_CSS__: TOKEN_CSS },
+        plugins: [squeeze()],
+        build: {
+          outDir: out,
+          emptyOutDir: false,
+          watch: null,
+          lib: { entry: sessionEntry, name: "Z2DSession", formats: ["iife"], fileName: () => "z2d-session.js" },
+        },
+      });
+    },
+  };
+}
+
+// Build: dist/z2d.js (the small loader customers paste) + dist/z2d-session.js (lazy).
 // Dev: serves apps/demo as a stand-in customer site, with the widget source hot-reloaded into it.
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: resolve(__dirname, "../../apps/demo"),
   server: { port: 5180 },
+  define: {
+    __Z2D_TOKEN_CSS__: TOKEN_CSS,
+    // In dev the loader imports the session entry as an ES module instead of injecting the built chunk.
+    __Z2D_DEV_CHUNK__: JSON.stringify(command === "serve" ? `/@fs${sessionEntry}` : ""),
+  },
   plugins: [
     {
       name: "z2d-demo-entry",
-      transformIndexHtml: (html) => html.replace("%Z2D_ENTRY%", `/@fs${entry}`),
+      transformIndexHtml: (html: string) => html.replace("%Z2D_ENTRY%", `/@fs${entry}`),
     },
+    squeeze(),
+    sessionChunk(),
   ],
   build: {
-    outDir: resolve(__dirname, "dist"),
+    outDir,
     emptyOutDir: true,
     lib: { entry, name: "Z2D", formats: ["iife"], fileName: () => "z2d.js" },
   },
-});
+}));

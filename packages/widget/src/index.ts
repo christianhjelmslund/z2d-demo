@@ -1,51 +1,85 @@
-// z2d widget entry.
-// Loaded via: <script src=".../z2d.js" data-project="..." async></script>
+// z2d widget loader.
 //
-// v0: mounts a single dot in the bottom-right corner, inside a shadow root so
-// host-page CSS cannot touch it and ours cannot leak out.
+//   <script>window.z2d=window.z2d||function(){(z2d.q=z2d.q||[]).push(arguments)}</script>
+//   <script src=".../z2d.js" data-project="acme" data-color="#ff5a36" async></script>
+//
+// window.z2d is a command function. Calls made before this file loads are
+// queued by the stub above and replayed here (the Mixpanel pattern):
+//
+//   z2d("show")                       show the invite (respects "Not now")
+//   z2d("show", { force: true })      show even if snoozed
+//   z2d("hide")                       close everything (ends a running session)
+//   z2d("theme", { color: "#ff5a36" }) re-tint, any CSS colour
+//   z2d("reset")                      forget "Not now"
+//
+// Everything runs in a shadow root; nothing here may throw into the host page.
 
-const HOST_ID = "z2d-root";
+import { readConfig, type WidgetConfig } from "./ui/config";
+import { Widget } from "./ui/widget";
 
-const STYLES = `
-  :host { all: initial; }
-  .dot {
-    position: fixed;
-    right: 24px;
-    bottom: 24px;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: #7c5cff;
-    box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.6);
-    animation: pulse 2s infinite;
-    z-index: 2147483647;
-    cursor: pointer;
-  }
-  @keyframes pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.6); }
-    70%  { box-shadow: 0 0 0 20px rgba(124, 92, 255, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0); }
-  }
-`;
-
-function mount(): void {
-  if (document.getElementById(HOST_ID)) return; // loaded twice: keep the first
-
-  const host = document.createElement("div");
-  host.id = HOST_ID;
-  const shadow = host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>${STYLES}</style><div class="dot" part="dot" aria-hidden="true"></div>`;
-  document.body.appendChild(host);
+type Args = [command?: unknown, arg?: unknown];
+interface Z2D {
+  (...args: Args): void;
+  q?: ArrayLike<unknown>[];
+  loaded?: boolean;
 }
 
-export function init(): void {
-  try {
-    if (document.body) mount();
-    else document.addEventListener("DOMContentLoaded", mount, { once: true });
-  } catch (err) {
-    // Never break the host page.
-    console.warn("[z2d] failed to mount", err);
+declare global {
+  interface Window {
+    z2d?: Z2D;
   }
 }
 
-init();
+function boot(config: WidgetConfig): void {
+  let widget: Widget | null = null;
+  const pending: Args[] = [];
+
+  const run = (cmd: unknown, arg: unknown) => {
+    if (!widget) return void pending.push([cmd, arg]);
+    const opts = (arg && typeof arg === "object" ? arg : {}) as Record<string, unknown>;
+    switch (cmd) {
+      case "show":
+        return widget.show({ force: opts.force === true });
+      case "hide":
+        return widget.hide();
+      case "theme":
+        if (typeof opts.color === "string") widget.theme(opts.color);
+        else console.warn('[z2d] theme needs { color: "<css colour>" }');
+        return;
+      case "reset":
+        return widget.reset();
+      default:
+        console.warn("[z2d] unknown command:", cmd);
+    }
+  };
+
+  const api: Z2D = (cmd?: unknown, arg?: unknown) => {
+    try {
+      run(cmd, arg);
+    } catch (err) {
+      console.warn("[z2d]", err);
+    }
+  };
+  api.loaded = true;
+
+  const queued = window.z2d?.q ?? [];
+  window.z2d = api;
+  for (const call of Array.from(queued)) api(...(Array.from(call) as Args));
+
+  const mount = () => {
+    try {
+      widget = new Widget(config);
+      for (const [c, a] of pending.splice(0)) api(c, a);
+    } catch (err) {
+      console.warn("[z2d] failed to mount", err);
+    }
+  };
+  if (document.body) mount();
+  else document.addEventListener("DOMContentLoaded", mount, { once: true });
+}
+
+try {
+  if (!window.z2d?.loaded) boot(readConfig());
+} catch (err) {
+  console.warn("[z2d] failed to start", err);
+}

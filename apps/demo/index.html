@@ -4,10 +4,57 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>z2d demo host</title>
+    <style>
+      /* A deliberately hostile-ish host: rem scaling and global rules the widget must ignore. */
+      html { font-size: 62.5%; }
+      * { box-sizing: border-box; }
+      div, button, p { letter-spacing: 0.02em; }
+      body { margin: 0; font: 1.5rem/1.5 Georgia, serif; color: #222; background: #f4f1ea; }
+      header { display: flex; align-items: center; gap: 1.6rem; padding: 1.6rem 2.4rem; background: #1f2a24; color: #f4f1ea; }
+      header b { font-size: 1.8rem; }
+      header nav { display: flex; gap: 1.6rem; opacity: 0.8; }
+      main { max-width: 96rem; margin: 0 auto; padding: 3.2rem 2.4rem 16rem; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 1.6rem; }
+      .tile { background: #fff; border-radius: 0.6rem; padding: 1.6rem; min-height: 12rem; box-shadow: 0 1px 2px #0001; }
+      .controls { position: fixed; left: 1.6rem; bottom: 1.6rem; background: #fff; border-radius: 0.8rem; padding: 1.2rem; box-shadow: 0 4px 20px #0002; font: 1.3rem/1.4 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 0.6rem; max-width: 34rem; z-index: 10; }
+      .controls b { width: 100%; }
+      .controls button { font: inherit; padding: 0.4rem 1rem; border-radius: 0.4rem; border: 1px solid #ccc; background: #fafafa; cursor: pointer; }
+      .sw { width: 2.4rem; height: 2.4rem; padding: 0 !important; border-radius: 50% !important; }
+      @media (max-width: 520px) { .controls { top: 1rem; bottom: auto; left: 1rem; right: 1rem; } }
+    </style>
   </head>
   <body>
-    <h1>Demo host page</h1>
-    <p>Stand-in for a customer site. The widget mounts here exactly as it would via a pasted script tag.</p>
-    <script type="module" src="%Z2D_ENTRY%" data-project="demo"></script>
+    <header><b>Fieldnotes</b><nav><span>Library</span><span>Search</span><span>Settings</span></nav></header>
+    <main>
+      <h1>Your library</h1>
+      <p>Stand-in for a customer site. The widget mounts here exactly as it would via a pasted script tag.</p>
+      <div class="grid">
+        <div class="tile">Notebook one</div><div class="tile">Notebook two</div><div class="tile">Notebook three</div>
+        <div class="tile">Notebook four</div><div class="tile">Notebook five</div><div class="tile">Notebook six</div>
+      </div>
+    </main>
+
+    <div class="controls">
+      <b>z2d controls</b>
+      <button onclick="z2d('show', { force: true })">show</button>
+      <button onclick="z2d('hide')">hide</button>
+      <button onclick="z2d('reset')">reset snooze</button>
+      <button class="sw" style="background:#5e5ce6" aria-label="indigo" onclick="z2d('theme',{color:'#5e5ce6'})"></button>
+      <button class="sw" style="background:#ff5a36" aria-label="orange" onclick="z2d('theme',{color:'#ff5a36'})"></button>
+      <button class="sw" style="background:#0a7d5a" aria-label="green" onclick="z2d('theme',{color:'#0a7d5a'})"></button>
+      <button class="sw" style="background:#ffd23f" aria-label="yellow" onclick="z2d('theme',{color:'#ffd23f'})"></button>
+      <button class="sw" style="background:#111" aria-label="black" onclick="z2d('theme',{color:'#111'})"></button>
+      <button class="sw" style="background:hotpink" aria-label="hotpink" onclick="z2d('theme',{color:'hotpink'})"></button>
+    </div>
+
+    <!-- The customer snippet: queue stub, then the loader. -->
+    <script>window.z2d=window.z2d||function(){(z2d.q=z2d.q||[]).push(arguments)}</script>
+    <script
+      type="module"
+      src="%Z2D_ENTRY%"
+      data-project="demo"
+      data-feature="the new search"
+      data-reward="€20 credit"
+    ></script>
   </body>
 </html>
